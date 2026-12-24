@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>AgentLink Studio — Multi-Agent Workspace / 多 Agent 协同工作台</title>
+  <meta name="description" content="各改各的目录，合进同一个 Git 仓库。不同地区的协作者各自运行本机 AI Agent，由 Hub 校验写范围与验收后安全回传。" />
+  <meta property="og:title" content="AgentLink Studio — Distributed Agents. One Hub." />
+  <meta property="og:description" content="划定文件写范围，多地本机 Agent 并行修改同一项目，Hub 硬门禁验收并无损回传本地。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="assets/icon.png" type="image/png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-motion="full">
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="12" rx="1.5"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 4.5h4.5V9M9 19.5H4.5V15M19.5 4.5 14 10M4.5 19.5 10 14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 6.6-1.6"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></symbol>
+  </svg>
+
+  <!-- Minimal Bilingual Top Bar + Hairline Scroll Filament -->
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="AgentLink Studio 首页">
+        <img src="assets/icon.png" alt="" width="24" height="24" />
+        <span>AgentLink Studio</span>
+      </a>
+
+      <nav class="header-nav" aria-label="主导航">
+        <a href="#isolation">
+          <span class="nav-zh">写范围隔离</span>
+          <span class="nav-en">Architecture</span>
+        </a>
+        <a href="#interface">
+          <span class="nav-zh">界面实景</span>
+          <span class="nav-en">Interface</span>
+        </a>
+        <a href="#regions">
+          <span class="nav-zh">跨网部署</span>
+          <span class="nav-en">Regions</span>
+        </a>
+      </nav>
+
+      <a class="header-download" data-bind-href="releaseDownloadUrl" href="https://github.com/cyue90972-dev/Agentlink-studio/releases/latest" target="_blank" rel="noopener noreferrer">
+        <span>下载</span>
+        <span class="dl-sep">/</span>
+        <span class="dl-en">Download</span>
+      </a>
+    </div>
+    <div class="scroll-filament" id="scroll-filament" aria-hidden="true"></div>
+  </header>
+
+  <main id="top">
+    <!-- ACT 01 · FULL-BLEED OPTICAL HERO WITH EXACT SVG HARDWARE LIGHT TRACES -->
+    <section class="hero" id="hero-stage">
+      <div class="hero-backdrop" aria-hidden="true">
+        <img class="hero-art" src="assets/hero-optical-stage.jpg" alt="四路拉丝钛金属光轨与磨砂晶体棱镜汇聚于中央信号黄核心" loading="eager" />
+        <!-- Pixel-locked Apple Silicon / Magic UI dual-layer specular optical trace overlay (1344x756 matches hero-optical-stage.jpg 1:1) -->
+        <svg class="optical-svg" id="hero-beams-svg" viewBox="0 0 1344 756" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- Soft warm optical wake bloom -->
+            <filter id="trace-bloom" x="-25%" y="-25%" width="150%" height="150%">
+              <feGaussianBlur stdDeviation="2.6" result="b1" />
+              <feMerge>
+                <feMergeNode in="b1" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <!-- Razor-crisp incandescent filament core -->
+            <filter id="core-crisp" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="0.9" result="c1" />
+              <feMerge>
+                <feMergeNode in="c1" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="prism-caustic" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="9" />
+            </filter>
+            <radialGradient id="hub-core-grad" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
+              <stop offset="46%" stop-color="#fff06a" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="#f5e600" stop-opacity="0" />
+            </radialGradient>
+            <!-- Exact pixel-traced geometry for all 12 bent titanium conduits -->
+            <path id="hc-tl-1" pathLength="100" d="M 0 225 L 495 419 L 542 439 Q 589 456 592 490 Q 595 510 638 525" />
+            <path id="hc-tl-2" pathLength="100" d="M 0 282 L 370 430 L 502 486 L 615 535" />
+            <path id="hc-tl-3" pathLength="100" d="M 0 355 L 245 460 L 354 508 Q 394 526 456 526 L 538 526 Q 570 526 599 541" />
+            <path id="hc-bl-1" pathLength="100" d="M 0 742 L 242 640 L 362 594 Q 408 582 478 582 L 538 582 Q 572 582 606 562" />
+            <path id="hc-bl-2" pathLength="100" d="M 168 756 L 364 666 L 502 608 L 620 566" />
+            <path id="hc-bl-3" pathLength="100" d="M 404 756 L 458 728 L 540 686 Q 590 662 594 618 Q 600 592 640 574" />
+            <path id="hc-tr-1" pathLength="100" d="M 1344 225 L 849 419 L 802 439 Q 755 456 752 490 Q 749 510 706 525" />
+            <path id="hc-tr-2" pathLength="100" d="M 1344 282 L 974 430 L 842 486 L 729 535" />
+            <path id="hc-tr-3" pathLength="100" d="M 1344 355 L 1099 460 L 990 508 Q 950 526 888 526 L 806 526 Q 774 526 745 541" />
+            <path id="hc-br-1" pathLength="100" d="M 1344 742 L 1102 640 L 982 594 Q 936 582 866 582 L 806 582 Q 772 582 738 562" />
+            <path id="hc-br-2" pathLength="100" d="M 1176 756 L 980 666 L 842 608 L 724 566" />
+            <path id="hc-br-3" pathLength="100" d="M 940 756 L 886 728 L 804 686 Q 754 662 750 618 Q 744 592 704 574" />
+          </defs>
+
+          <!-- Subtle internal sunlit refraction glints inside the 4 primary frosted crystal prisms -->
+          <g class="prism-glints" filter="url(#prism-caustic)">
+            <polygon class="prism-glint g1" points="366,424 412,404 514,454 470,480" fill="#ffef9a" />
+            <polygon class="prism-glint g2" points="830,454 932,404 978,424 874,480" fill="#ffef9a" />
+            <polygon class="prism-glint g3" points="346,642 454,590 518,622 402,682" fill="#ffef9a" />
+            <polygon class="prism-glint g4" points="826,622 890,590 998,642 942,682" fill="#ffef9a" />
+          </g>
+
+          <!-- Layer 1: Warm amber-gold fiber optical wake (clearly legible on sunlit alabaster & brushed titanium) -->
+          <g class="trace-wake-group" filter="url(#trace-bloom)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <use href="#hc-tl-1" class="opt-wake b-tl-1" /><use href="#hc-tl-2" class="opt-wake b-tl-2" /><use href="#hc-tl-3" class="opt-wake b-tl-3" />
+            <use href="#hc-bl-1" class="opt-wake b-bl-1" /><use href="#hc-bl-2" class="opt-wake b-bl-2" /><use href="#hc-bl-3" class="opt-wake b-bl-3" />
+            <use href="#hc-tr-1" class="opt-wake b-tr-1" /><use href="#hc-tr-2" class="opt-wake b-tr-2" /><use href="#hc-tr-3" class="opt-wake b-tr-3" />
+            <use href="#hc-br-1" class="opt-wake b-br-1" /><use href="#hc-br-2" class="opt-wake b-br-2" /><use href="#hc-br-3" class="opt-wake b-br-3" />
+          </g>
+
+          <!-- Layer 2: Razor-sharp incandescent white-gold specular leading tip -->
+          <g class="trace-core-group" filter="url(#core-crisp)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <use href="#hc-tl-1" class="opt-core b-tl-1" /><use href="#hc-tl-2" class="opt-core b-tl-2" /><use href="#hc-tl-3" class="opt-core b-tl-3" />
+            <use href="#hc-bl-1" class="opt-core b-bl-1" /><use href="#hc-bl-2" class="opt-core b-bl-2" /><use href="#hc-bl-3" class="opt-core b-bl-3" />
+            <use href="#hc-tr-1" class="opt-core b-tr-1" /><use href="#hc-tr-2" class="opt-core b-tr-2" /><use href="#hc-tr-3" class="opt-core b-tr-3" />
+            <use href="#hc-br-1" class="opt-core b-br-1" /><use href="#hc-br-2" class="opt-core b-br-2" /><use href="#hc-br-3" class="opt-core b-br-3" />
+          </g>
+
+          <!-- Central diamond Hub crystal core luminance & click surge rim -->
+          <polygon class="hub-core-bloom" id="hub-core-bloom" points="672,519 718,542 672,567 626,542" fill="url(#hub-core-grad)" />
+          <polygon class="hub-rim-flash" id="hub-rim-flash" points="672,504 750,542 672,582 594,542" fill="none" stroke="#f5d800" stroke-width="1.8" />
+        </svg>
+      </div>
+
+      <div class="wrap hero-overlay">
+        <h1 class="hero-title">
+          <span class="title-en">Distributed Agents. One Shared Hub.</span>
+          <span class="title-zh">各改各的目录，同写一个项目。</span>
+        </h1>
+        <p class="hero-sub">圈定目录归属，异地协作者各跑本机 Agent，Hub 验完自动合回本地。</p>
+        <div class="hero-action">
+          <a class="cta-pill magnetic" id="hero-cta" data-bind-href="releaseDownloadUrl" href="https://github.com/cyue90972-dev/Agentlink-studio/releases/latest" target="_blank" rel="noopener noreferrer">
+            下载 Studio · Download
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 02 · WRITE-SCOPE ISOLATION + TRUE 3D ISOMETRIC DRAGGABLE CNC MODULE TRAY -->
+    <section id="isolation" class="band band-ruled">
+      <div class="wrap split-editorial">
+        <div class="editorial-copy reveal-on-scroll">
+          <p class="eyebrow mono">01 — WRITE SCOPE</p>
+          <h2 class="bilingual-h2">
+            <span class="h2-en">Strict Boundaries.</span>
+            <span class="h2-zh">划好文件范围，谁也不踩谁。</span>
+          </h2>
+          <p class="lead">
+            把项目推到自托管 Hub 后，直接在文件树点目录或文件就能划分工作包。提交时服务端先对照真实 <code>git diff</code> 检查有没有越界，再在隔离副本跑完验收命令。
+          </p>
+
+          <dl class="spec-list">
+            <div class="spec-row">
+              <dt>租约锁定 · Lease &amp; Fencing</dt>
+              <dd>同一路径同一时间只归一个工作包，超时或中途取消会自动释放并清理本地副本。</dd>
+            </div>
+            <div class="spec-row">
+              <dt>依赖顺序 · Dependency Gate</dt>
+              <dd>通过 <code>dependsOn</code> 排好先后，上游没合入之前，下游任务无法提前认领。</dd>
+            </div>
+            <div class="spec-row">
+              <dt>安全回传 · Fast-Forward Only</dt>
+              <dd>合入后自动用 <code>git merge --ff-only</code> 同步回原目录，本地有未提交改动会直接停下不覆盖。</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- True 3D Isometric CNC Milled Titanium Module Tray -->
+        <div class="tray-showcase reveal-on-scroll">
+          <div class="tray-surface" id="module-tray-surface">
+            <div class="tray-scene">
+              <div class="cnc-iso-shadow" aria-hidden="true"></div>
+              <div class="cnc-frame" id="cnc-tray" data-locked="false" aria-label="3D 等轴测可拖拽写范围模块盘">
+                <!-- Seamless stacked CNC-milled rounded aluminum billet extrusion (zero corner gaps) -->
+                <div class="slab-billet" aria-hidden="true">
+                  <i style="--z:-2px"></i><i style="--z:-4px"></i><i style="--z:-6px"></i>
+                  <i style="--z:-8px"></i><i style="--z:-10px"></i><i style="--z:-12px"></i>
+                  <i style="--z:-14px"></i><i style="--z:-16px"></i><i style="--z:-18px"></i>
+                </div>
+
+                <div class="cnc-recess" id="cnc-grid">
+                  <div class="cnc-slots-bg" aria-hidden="true">
+                    <i></i><i></i><i></i><i></i>
+                    <i></i><i></i><i></i><i></i>
+                    <i></i><i></i><i></i><i></i>
+                    <i></i><i></i><i></i><i></i>
+                  </div>
+                  <div class="cnc-pieces" id="cnc-pieces"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tray-bar">
+            <p class="tray-readout mono" id="tray-readout">在 3D 钛盘中直接拖拽模块换位，点击中央黄色锁扣旋转上锁</p>
+            <div class="tray-actions">
+              <button class="tray-mini-btn" id="btn-tray-lock" type="button">
+                <svg class="icon"><use href="#i-unlock"/></svg>
+                <span id="btn-tray-lock-label">未锁定</span>
+              </button>
+              <button class="tray-mini-btn" id="btn-tray-shuffle" type="button" title="随机重排模块">
+                <svg class="icon"><use href="#i-shuffle"/></svg>
+                <span>重排</span>
+              </button>
+              <button class="tray-mini-btn" id="btn-tray-reset" type="button" title="还原默认排布">
+                <svg class="icon"><use href="#i-reset"/></svg>
+                <span>复位</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 03 · STUDIO INTERFACE GALLERY -->
+    <section id="interface" class="band band-ruled">
+      <div class="wrap">
+        <div class="section-intro reveal-on-scroll">
+          <p class="eyebrow mono">02 — STUDIO INTERFACE</p>
+          <h2 class="bilingual-h2">
+            <span class="h2-en">Everything in One Window.</span>
+            <span class="h2-zh">分工、日志、验收，都在同一个窗口。</span>
+          </h2>
+        </div>
+
+        <div class="gallery-controls reveal-on-scroll">
+          <div class="gallery-tabs-wrap">
+            <div class="gallery-tabs" id="showcase-tabs" role="tablist" aria-label="界面截图切换"></div>
+            <span class="gallery-inkbar" id="gallery-inkbar" aria-hidden="true"></span>
+          </div>
+          <button class="quiet-btn" id="btn-open-lightbox" type="button">
+            <svg class="icon"><use href="#i-expand"/></svg>
+            <span>全屏 · Zoom</span>
+          </button>
+        </div>
+
+        <div class="gallery-stage reveal-on-scroll" id="showcase-panel" role="tabpanel" aria-labelledby="showcase-tab-overview">
+          <button class="gallery-frame interactive-tilt" id="showcase-frame-btn" data-tilt-card type="button" aria-label="点击全屏查看当前界面截图">
+            <img id="showcase-img" src="assets/v6-overview-light.png" alt="AgentLink Studio 协同总览界面" loading="eager" />
+            <div class="media-sheen" aria-hidden="true"></div>
+          </button>
+          <div class="gallery-caption-row">
+            <strong id="showcase-title">协同总览与实时链路状态</strong>
+            <span id="showcase-caption">聚合跨地区项目档案、工作包交付进度与本机执行引擎连接状态。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 04 · MULTI-HARNESS OPTICAL SWITCHBOARD (EXACT CURVED SVG TRACES) -->
+    <section id="harnesses" class="band band-ruled">
+      <div class="wrap">
+        <div class="section-intro reveal-on-scroll">
+          <p class="eyebrow mono">03 — LOCAL HARNESSES</p>
+          <h2 class="bilingual-h2">
+            <span class="h2-en">Bring Your Own Agent.</span>
+            <span class="h2-zh">五个本机引擎，用顺手的就行。</span>
+          </h2>
+          <p class="lead">
+            不要求全队统一模型。每个人在自己电脑跑习惯的工具，Hub 会把每次提交实际用到的引擎和会话记录留档。悬停或点击切换对应晶体光路。
+          </p>
+        </div>
+
+        <div class="harness-stage-grid reveal-on-scroll">
+          <figure class="optical-banner" id="harness-banner" data-active-lane="2">
+            <img src="assets/harness-optical-router.jpg" alt="五枚并列磨砂晶体中继棱镜与钛金属总线" loading="eager" />
+            <svg class="optical-svg" id="harness-beams-svg" viewBox="0 0 1344 756" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <filter id="h-bloom" x="-25%" y="-25%" width="150%" height="150%">
+                  <feGaussianBlur stdDeviation="2.6" result="b1" />
+                  <feMerge><feMergeNode in="b1" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+                <filter id="h-prism-blur" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="8" />
+                </filter>
+                <path id="hl-0" pathLength="100" d="M 25 0 L 664 232 L 878 312 C 975 344 1005 372 1012 456 C 1018 512 1044 532 1084 548 L 1344 654" />
+                <path id="hl-1" pathLength="100" d="M 0 54 L 602 276 L 816 360 C 925 404 956 446 984 494 C 1004 522 1034 536 1080 554 L 1344 658" />
+                <path id="hl-2" pathLength="100" d="M 0 118 L 538 326 L 756 412 L 1076 558 L 1344 664" />
+                <path id="hl-3" pathLength="100" d="M 0 184 L 472 378 L 692 466 C 800 516 882 524 960 526 C 1012 528 1044 544 1076 562 L 1344 668" />
+                <path id="hl-4" pathLength="100" d="M 0 256 L 402 432 L 626 526 C 738 584 824 584 912 554 C 980 532 1022 544 1072 566 L 1344 672" />
+              </defs>
+              <!-- Per-prism internal refraction glow matching the 5 frosted glass relay blocks -->
+              <g filter="url(#h-prism-blur)">
+                <polygon class="h-prism" data-lane="0" points="698,200 896,286 854,344 658,256" fill="#ffea66" />
+                <polygon class="h-prism" data-lane="1" points="636,246 836,336 794,395 594,304" fill="#ffea66" />
+                <polygon class="h-prism is-active" data-lane="2" points="570,294 774,386 730,448 528,354" fill="#ffea66" />
+                <polygon class="h-prism" data-lane="3" points="504,346 710,442 666,504 460,408" fill="#ffea66" />
+                <polygon class="h-prism" data-lane="4" points="434,400 642,498 596,562 390,464" fill="#ffea66" />
+              </g>
+              <!-- Dual-layer optical traces along the 5 curved S-pipes -->
+              <g filter="url(#h-bloom)" fill="none" stroke-linecap="round">
+                <use href="#hl-0" class="h-lane h-wake" data-lane="0" />
+                <use href="#hl-1" class="h-lane h-wake" data-lane="1" />
+                <use href="#hl-2" class="h-lane h-wake is-active" data-lane="2" />
+                <use href="#hl-3" class="h-lane h-wake" data-lane="3" />
+                <use href="#hl-4" class="h-lane h-wake" data-lane="4" />
+              </g>
+              <g filter="url(#core-crisp)" fill="none" stroke-linecap="round">
+                <use href="#hl-0" class="h-lane h-core" data-lane="0" />
+                <use href="#hl-1" class="h-lane h-core" data-lane="1" />
+                <use href="#hl-2" class="h-lane h-core is-active" data-lane="2" />
+                <use href="#hl-3" class="h-lane h-core" data-lane="3" />
+                <use href="#hl-4" class="h-lane h-core" data-lane="4" />
+              </g>
+            </svg>
+            <figcaption class="banner-caption mono" id="harness-live-label">LANE 03 · DSH Agent Bridge — ACP over stdio</figcaption>
+          </figure>
+
+          <ul class="harness-ledger" id="harness-ledger">
+            <li data-lane="0" tabindex="0">
+              <div><strong>Gemini CLI</strong><span class="mono">ACP over stdio</span></div>
+              <em>ACP 握手通过</em>
+            </li>
+            <li data-lane="1" tabindex="0">
+              <div><strong>Codex CLI</strong><span class="mono">codex exec --json</span></div>
+              <em>适配器就绪</em>
+            </li>
+            <li class="is-active" data-lane="2" tabindex="0">
+              <div><strong>DSH Agent Bridge</strong><span class="mono">ACP over stdio</span></div>
+              <em>默认 · 全链路实测</em>
+            </li>
+            <li data-lane="3" tabindex="0">
+              <div><strong>Qwen Code</strong><span class="mono">ACP over stdio</span></div>
+              <em>ACP 握手通过</em>
+            </li>
+            <li data-lane="4" tabindex="0">
+              <div><strong>Kimi Code</strong><span class="mono">ACP over stdio</span></div>
+              <em>ACP 握手通过</em>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 05 · CROSS-REGION RELAY & SELF-HOSTING (EXACT 3-TOWER SVG TRACES) -->
+    <section id="regions" class="band band-ruled">
+      <div class="wrap">
+        <div class="section-intro reveal-on-scroll">
+          <p class="eyebrow mono">04 — CROSS-REGION HUB</p>
+          <h2 class="bilingual-h2">
+            <span class="h2-en">Work Across Networks.</span>
+            <span class="h2-zh">不在一个局域网，照样直接联机。</span>
+          </h2>
+          <p class="lead">
+            不用折腾 P2P 或内网穿透。在一台普通 Linux VPS 上用 Caddy 挂好 HTTPS，所有异地成员打开桌面端直接出站连接即可。
+          </p>
+        </div>
+
+        <figure class="horizon-stage reveal-on-scroll" id="horizon-stage">
+          <img src="assets/global-optical-horizon.jpg" alt="三座阶梯状钛金属中继塔通过拉丝光轨汇聚至中央信号黄核心" loading="eager" />
+          <svg class="optical-svg" id="horizon-beams-svg" viewBox="0 0 1344 756" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <filter id="z-bloom" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="2.4" result="b1" />
+                <feMerge><feMergeNode in="b1" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+              <radialGradient id="z-hub-core-grad" cx="50%" cy="50%" r="55%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
+                <stop offset="48%" stop-color="#fff06a" stop-opacity="0.7" />
+                <stop offset="100%" stop-color="#f5e600" stop-opacity="0" />
+              </radialGradient>
+              <!-- Exact pixel-traced 7 conduits from all 3 regional relay towers into the central Hub -->
+              <path id="zc-1" pathLength="100" d="M 106 362 C 66 378 72 394 114 414 L 392 518 Q 426 526 484 525 L 552 525 Q 586 526 616 540" />
+              <path id="zc-2" pathLength="100" d="M 184 314 L 224 376 L 364 434 L 498 492 L 626 538" />
+              <path id="zc-3" pathLength="100" d="M 206 308 L 484 424 L 536 446 Q 578 468 586 500 L 640 524" />
+              <path id="zc-4" pathLength="100" d="M 672 246 L 672 514" />
+              <path id="zc-5" pathLength="100" d="M 1138 308 L 860 424 L 808 446 Q 766 468 758 500 L 704 524" />
+              <path id="zc-6" pathLength="100" d="M 1160 314 L 1120 376 L 980 434 L 846 492 L 718 538" />
+              <path id="zc-7" pathLength="100" d="M 1238 362 C 1278 378 1272 394 1230 414 L 952 518 Q 918 526 860 525 L 792 525 Q 758 526 728 540" />
+            </defs>
+            <g filter="url(#z-bloom)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <use href="#zc-1" class="z-wake z1" /><use href="#zc-2" class="z-wake z2" /><use href="#zc-3" class="z-wake z3" />
+              <use href="#zc-4" class="z-wake z4" />
+              <use href="#zc-5" class="z-wake z5" /><use href="#zc-6" class="z-wake z6" /><use href="#zc-7" class="z-wake z7" />
+            </g>
+            <g filter="url(#core-crisp)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <use href="#zc-1" class="z-core z1" /><use href="#zc-2" class="z-core z2" /><use href="#zc-3" class="z-core z3" />
+              <use href="#zc-4" class="z-core z4" />
+              <use href="#zc-5" class="z-core z5" /><use href="#zc-6" class="z-core z6" /><use href="#zc-7" class="z-core z7" />
+            </g>
+            <polygon class="hub-core-bloom" points="672,514 720,538 672,566 624,538" fill="url(#z-hub-core-grad)" />
+          </svg>
+        </figure>
+
+        <div class="deploy-columns reveal-on-scroll">
+          <ol class="minimal-steps">
+            <li><b>一台 VPS + 域名</b><span>装好 Node 24、Git 和 Caddy 2 自动签证书，防火墙只开 80 / 443，不暴露 8787。</span></li>
+            <li><b>按邀请码拉队友</b><span>内置五级角色权限和 7 天有效邀请码，默认关闭公开注册。</span></li>
+            <li><b>客户端填地址就开干</b><span>异地队友装好安装包，填入 <code data-bind="hubUrl">https://hub.overlinkstudio.work</code> 和邀请码就能认领任务。</span></li>
+          </ol>
+
+          <div class="deploy-commands">
+            <div class="cmd-block">
+              <div class="cmd-meta">
+                <span class="mono">LOCAL DEMO · 本地试跑（5 分钟）</span>
+                <button class="copy-trigger" type="button" data-copy-target="cmd-local-dev">
+                  <svg class="icon"><use href="#i-copy"/></svg><span>复制</span>
+                </button>
+              </div>
+              <pre><code id="cmd-local-dev">npm install &amp;&amp; npm run studio:demo-repo &amp;&amp; npm run studio</code></pre>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-meta">
+                <span class="mono">VPS DEPLOY · 服务端部署与探活</span>
+                <button class="copy-trigger" type="button" data-copy-target="cmd-vps-deploy">
+                  <svg class="icon"><use href="#i-copy"/></svg><span>复制</span>
+                </button>
+              </div>
+              <pre><code id="cmd-vps-deploy">sudo bash deploy/vps-install.sh --site-domain overlinkstudio.work --hub-domain hub.overlinkstudio.work
+node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub https://hub.overlinkstudio.work --check-invite-only</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 06 · ROADMAP & CLOSING STAGE -->
+    <section id="roadmap" class="band band-ruled">
+      <div class="wrap">
+        <div class="section-intro reveal-on-scroll">
+          <p class="eyebrow mono">05 — ROADMAP</p>
+          <h2 class="bilingual-h2">
+            <span class="h2-en">Built Step by Step.</span>
+            <span class="h2-zh">先让熟人小队测稳，再开公开共创。</span>
+          </h2>
+        </div>
+
+        <div class="roadmap-strip reveal-on-scroll">
+          <article class="road-col is-active">
+            <span class="road-num mono">01 / NOW</span>
+            <h3>熟人小团队公网实测</h3>
+            <p>先在自有 VPS + HTTPS 上跑通异地两机联调，通过 GitHub Releases 发带自动更新的 Windows 安装包。</p>
+          </article>
+          <article class="road-col">
+            <span class="road-num mono">02 / NEXT</span>
+            <h3>验收命令进沙箱</h3>
+            <p>把 Hub 宿主机上的 shell 验收关进无网容器（或支持关闭服务端执行），补齐仓库配额和代码签名。</p>
+          </article>
+          <article class="road-col">
+            <span class="road-num mono">03 / LATER</span>
+            <h3>公开共创大厅（玩家管理员制）</h3>
+            <p>面向陌生人开放公开项目，由受信任的玩家担任管理员划范围、发任务、审合并，减少捣乱，大家一起拼完一个项目。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing-stage band-ruled">
+      <div class="wrap closing-inner reveal-on-scroll">
+        <h2 class="bilingual-h2 is-centered">
+          <span class="h2-en">Ready to Ship Together.</span>
+          <span class="h2-zh">拉上队友，跑通第一个多 Agent 项目。</span>
+        </h2>
+        <p class="closing-meta mono">
+          <span data-bind="stageBadge">Windows x64 · 邀请制小团队 Beta</span> · v<span data-bind="version">0.2.15</span> · <span data-bind="license">MIT</span> License
+        </p>
+        <div class="closing-actions">
+          <a class="cta-pill magnetic" data-bind-href="releaseDownloadUrl" href="https://github.com/cyue90972-dev/Agentlink-studio/releases/latest" target="_blank" rel="noopener noreferrer">
+            下载 Windows 安装包
+          </a>
+          <a class="quiet-link" data-bind-href="githubRepoUrl" href="https://github.com/cyue90972-dev/Agentlink-studio" target="_blank" rel="noopener noreferrer">
+            <span>GitHub 仓库</span>
+            <svg class="icon"><use href="#i-arrow-up-right"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Quiet Editorial Footer -->
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="safety-footnote">
+        <strong>安全与隐私说明：</strong>现阶段只面向熟人与可信小团队（邀请制 Beta），官网与客户端零遥测、源码只存在你自建的 Hub 中；工作包验收命令当前仍在 Hub 宿主机运行，尚未做容器隔离，请务必通过 Caddy HTTPS 部署且不要暴露 8787。详见 <a class="doc-inline-link" href="privacy.html">隐私说明 · Privacy</a>。
+      </p>
+      <div class="footer-row">
+        <div class="footer-left">
+          <img src="assets/icon.png" alt="" width="20" height="20" />
+          <span>AgentLink Studio</span>
+          <span class="sep">·</span>
+          <span class="mono">v<span data-bind="version">0.2.15</span></span>
+        </div>
+        <div class="footer-links">
+          <button class="footer-theme-btn" id="btn-toggle-theme" type="button">切换深色模式</button>
+          <a href="privacy.html" id="footer-privacy-link">隐私说明 · Privacy</a>
+          <a data-bind-href="githubRepoUrl" href="https://github.com/cyue90972-dev/Agentlink-studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a data-bind-href="releaseNotesUrl" href="https://github.com/cyue90972-dev/Agentlink-studio/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a data-bind-href="docsUrl" href="https://github.com/cyue90972-dev/Agentlink-studio/tree/main/docs" target="_blank" rel="noopener noreferrer">Docs</a>
+          <a href="#top">Top ↑</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Fullscreen Lightbox -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="lightbox-caption">
+    <div class="lightbox-scrim" data-close-lightbox></div>
+    <div class="lightbox-panel">
+      <div class="lightbox-head">
+        <span class="mono" id="lightbox-caption">界面预览</span>
+        <button class="quiet-btn" id="lightbox-close" type="button" aria-label="关闭全屏预览">
+          <svg class="icon"><use href="#i-x"/></svg>
+          <span>关闭 (Esc)</span>
+        </button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" src="assets/v6-overview-light.png" alt="全屏界面预览" />
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-host" id="toast-host" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

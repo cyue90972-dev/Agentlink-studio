@@ -1,0 +1,46 @@
+# Dependencies & package caches
+node_modules/
+
+# Build artifacts, release installers & local runtime staging
+dist/
+src-tauri/target*/
+src-tauri/binaries/
+src-tauri/resources/
+src-tauri/gen/
+
+# Local runtime data, backups & E2E scratch directories
+backups/
+.studio-ui-e2e/
+.agentlink-hub-data/
+.superpowers/
+
+# Historical design archives (47 MB+), generated demo repos & internal session specs/plans
+design/
+docs/superpowers/
+examples/demo-taskflow/
+examples/studio-demo-project/
+
+# Raw local verification JSON dumps (contain local machine paths/ports)
+docs/*-verification*.json
+docs/studio-*-ui.json
+docs/studio-ui-e2e.json
+
+# Machine-specific Cargo mirror config (document optional mirrors in docs instead)
+.cargo/config.toml
+
+# Generated deploy configs, secrets & private keys
+deploy/Caddyfile.generated
+*.key
+*.pem
+.env
+.env.*
+studio.json
+state.json
+state.json.bak
+audit.log
+
+# OS & editor junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.log

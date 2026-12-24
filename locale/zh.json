@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "AgentLink",
+    "description": "在一个 Git 项目里协调并行工作的本地 Agent：用 agentlink.json 划定文件所有权，发放租约和独立 worktree，拒绝越界改动，运行验收检查并集成已提交的工作。为包含 agentlink.json 的仓库提供 agentlink 工具与同名技能。当前是本地 MVP：状态保存在 .agentlink/，不联网同步，也不共享凭据。"
+  }
+}

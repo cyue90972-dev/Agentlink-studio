@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "AgentLink",
+    "description": "Coordinate local agents editing one Git project. Defines ownership scopes, hands out leases and isolated worktrees, rejects out-of-scope edits, runs acceptance checks, and integrates submitted work. Adds the agentlink tool and skill for repositories with agentlink.json. Local-only MVP: state stays in .agentlink/ and no network sync or credential sharing is performed."
+  }
+}

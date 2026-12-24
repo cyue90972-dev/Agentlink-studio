@@ -1,0 +1,59 @@
+# AgentLink Studio + Hub production Caddyfile (automatic HTTPS via Let's Encrypt).
+# 1. Point DNS A/AAAA records for BOTH domains to this VPS:
+#      - agentlink.example.com      (official static website + /updates/latest.json)
+#      - hub.agentlink.example.com  (AgentLink Hub API + Git Smart HTTP)
+# 2. Cloud firewall: allow inbound TCP 80 and 443 ONLY; DO NOT expose TCP 8787.
+# 3. Initialize the first owner BEFORE exposing Caddy:
+#      sudo -u agentlink node /opt/agentlink/scripts/hub-init-owner.mjs --data /var/lib/agentlink-hub --name Admin
+# 4. Run Hub on 127.0.0.1:8787 with AGENTLINK_HUB_TRUST_PROXY=1 (see agentlink-hub.service.example).
+# 5. Render via scripts/configure-release.mjs or deploy/vps-install.sh, then validate:
+#      sudo caddy validate --config /etc/caddy/Caddyfile
+
+{$AGENTLINK_SITE_DOMAIN:agentlink.example.com} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	handle_path /updates/* {
+		root * /var/www/agentlink-updates
+		@manifest path /latest.json
+		header @manifest Cache-Control "no-cache, no-store, must-revalidate"
+		file_server
+	}
+
+	handle {
+		root * /var/www/agentlink-site
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$AGENTLINK_HUB_DOMAIN:hub.agentlink.example.com} {
+	encode zstd gzip
+
+	request_body {
+		max_size 210MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+	}
+
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+		transport http {
+			dial_timeout 10s
+			read_timeout 600s
+			write_timeout 600s
+			response_header_timeout 600s
+		}
+	}
+}

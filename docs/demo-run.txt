@@ -1,0 +1,258 @@
+AgentLink local MVP demo
+This is a scripted tour: the edits below stand in for what two local agents would write.
+Prepared examples\demo-taskflow (fresh Git repo, branch main).
+
+==============================================================================
+1. Initialize the project and inspect the empty board
+==============================================================================
+$ agentlink init
+AgentLink initialized for "taskflow-demo" (2 packages).
+Project root:      E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow
+Base branch:       main
+Integration branch: agentlink/integration
+Local state:       .agentlink/  (kept out of Git via .git/info/exclude)
+
+Next: run `agentlink status`, then `agentlink claim <package> --member <member>`.
+$ agentlink status
+AgentLink · taskflow-demo
+Demo project: two owners add role validation and money rounding in parallel.
+Root: E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow
+Integration: agentlink/integration — 0 ahead, 0 behind main
+
+PACKAGE      OWNER  STATE  GEN  LEASE / SUBMISSION
+-----------  -----  -----  ---  ------------------
+auth-api     alice  idle   g0   —
+billing-api  bob    idle   g0   —
+
+WRITE SCOPES
+  auth-api: src/auth/, tests/auth.test.mjs
+  billing-api: src/billing/, tests/billing.test.mjs
+
+Next: show one package inside the lease/brief, or claim an idle package.
+
+==============================================================================
+2. Two owners claim disjoint packages — each gets its own worktree and lease token
+==============================================================================
+$ agentlink claim auth-api --member alice --json
+→ generation 1; branch agentlink/auth-api-g1; worktree E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow\.agentlink\worktrees\auth-api-g1
+AgentLink work brief — auth-api
+
+Project: taskflow-demo
+Summary: Demo project: two owners add role validation and money rounding in parallel.
+Package: Role validation for registration
+What to deliver: Add role validation to register(), using the shared contract as the single source of allowed roles.
+Package guidance: Read ALLOWED_ROLES from src/shared/contracts.mjs. Do not edit the shared contract yourself.
+Assigned member: alice · generation 1
+Team profile: {"runtime":"DeepSeek Harness (DSH)","modelFamily":"DeepSeek","note":"Recorded for the work brief. Exact model snapshot pinning is not enforced by this MVP."}
+
+WORKTREE — edit only inside this directory:
+  E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow\.agentlink\worktrees\auth-api-g1
+  branch agentlink/auth-api-g1 · base commit 3d1e8f04259f7bcfa6c2a986d4f77496a1dd6f23
+
+WRITE SCOPE — only these paths may be changed or added:
+  - src/auth/
+  - tests/auth.test.mjs
+  A trailing slash means the whole directory subtree; otherwise it is one exact file.
+
+READ SCOPE — reference only, never edit:
+  - src/shared/
+  - README.md
+Everything outside WRITE SCOPE is read-only. Do not edit the main checkout.
+
+ACCEPTANCE — these commands run automatically inside the worktree on submit:
+  $ node tests/auth.test.mjs
+
+LEASE:
+  token: <LEASE_TOKEN>
+  expires: 2026-12-18T08:03:29.846Z (about 30 min from now)
+  The token is a fence: once this lease expires or is replaced, this worktree cannot submit.
+
+PROTOCOL:
+  1. Only write inside the worktree above. Never edit the main checkout.
+  2. Only paths in WRITE SCOPE may change. Before touching a new path, guard it.
+  3. Never edit agentlink.json or change another package. If the boundary is wrong, stop and report.
+  4. Renew before expiry if the task takes long. After expiry, changes in this worktree are kept but rejected; re-claim for a fresh worktree.
+  5. When done, submit the worktree; it becomes reviewable and can be integrated by the lead.
+
+COMMANDS (run against the project root; paths are repository-relative):
+  agentlink guard auth-api --token <token> --path <path>
+  agentlink renew auth-api --token <token> --ttl <seconds>
+  agentlink submit auth-api --token <token> --message "<short summary>"
+  agentlink brief auth-api --token <token>
+
+DSH: use the `agentlink` tool with the same package id, token and paths (actions: guard, renew, submit).
+
+$ agentlink claim billing-api --member bob --json
+→ generation 1; branch agentlink/billing-api-g1; worktree E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow\.agentlink\worktrees\billing-api-g1
+→ write scope: src/billing/, tests/billing.test.mjs; expires 2026-12-18T08:03:30.145Z
+
+==============================================================================
+3. Before editing: ask the guard
+==============================================================================
+$ agentlink guard auth-api --token <LEASE_TOKEN> --path src/auth/auth.mjs
+Path check passed for "auth-api".
+  allowed: src/auth/auth.mjs
+$ agentlink guard auth-api --token <LEASE_TOKEN> --path src/billing/billing.mjs
+Error [OUT_OF_SCOPE]: Edit blocked for package "auth-api": these paths are outside its write scope.
+  - src/billing/billing.mjs (owned by "billing-api")
+Package "auth-api" owns: src/auth/, tests/auth.test.mjs.
+
+==============================================================================
+4. Simulate both agents editing in parallel
+==============================================================================
+Alice: added role tests to her worktree (implementation not fixed yet).
+Bob:   added money rounding and formatting to his worktree.
+Main checkout still has neither change: the work is isolated in .agentlink/worktrees/.
+main auth.mjs includes role validation? false
+
+==============================================================================
+5. Out-of-scope edits are rejected even if an agent ignores the guard
+==============================================================================
+$ agentlink submit auth-api --token <LEASE_TOKEN> --message "add role validation"
+Error [OUT_OF_SCOPE]: Submission rejected: changes outside the package write scope were found.
+  - src/billing/billing.mjs (owned by "billing-api")
+Package "auth-api" write scope: src/auth/, tests/auth.test.mjs. Revert these changes or ask the owner to take them through a separate package.
+Alice reverted her out-of-scope edit with git checkout in her worktree.
+
+==============================================================================
+6. Acceptance checks are a hard gate
+==============================================================================
+$ agentlink submit auth-api --token <LEASE_TOKEN> --message "add role validation"
+Error [CHECKS_FAILED]: Acceptance check failed for "auth-api" (exit 1): node tests/auth.test.mjs
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Missing expected exception: only contract roles are accepted
+    at file:///E:/AI_deepseek_work/%E4%B8%8D%E5%90%8C%E5%9C%B0%E5%8C%BA%E5%A4%9AAgent%E5%8D%8F%E5%90%8C%E5%B7%A5%E4%BD%9C%E9%A1%B9%E7%9B%AE/examples/demo-taskflow/.agentlink/worktrees/auth-api-g1/tests/auth.test.mjs:7:8
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: undefined,
+  expected: /invalid role/,
+  operator: 'throws',
+  diff: 'simple'
+}
+
+Node.js v24.22.0
+Fix the failure and submit again. The lease is still active.
+Alice fixed register() to use ALLOWED_ROLES from the shared contract.
+$ agentlink submit auth-api --token <LEASE_TOKEN> --message "Add role validation using shared contract"
+Submitted "auth-api" (generation 1) as fed959cdaaba on agentlink/auth-api-g1.
+Changed files (2):
+  - src/auth/auth.mjs
+  - tests/auth.test.mjs
+Acceptance: 1/1 checks passed.
+Next: agentlink integrate auth-api
+$ agentlink submit billing-api --token <LEASE_TOKEN> --message "Round invoice totals and add formatAmount"
+Submitted "billing-api" (generation 1) as f01eb9d14d29 on agentlink/billing-api-g1.
+Changed files (2):
+  - src/billing/billing.mjs
+  - tests/billing.test.mjs
+Acceptance: 1/1 checks passed.
+Next: agentlink integrate billing-api
+$ agentlink status
+AgentLink · taskflow-demo
+Demo project: two owners add role validation and money rounding in parallel.
+Root: E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow
+Integration: agentlink/integration — 0 ahead, 0 behind main
+
+PACKAGE      OWNER  STATE      GEN  LEASE / SUBMISSION
+-----------  -----  ---------  ---  -------------------------------------------
+auth-api     alice  submitted  g1   fed959cdaaba · 2 files · awaiting integrate
+billing-api  bob    submitted  g1   f01eb9d14d29 · 2 files · awaiting integrate
+
+WRITE SCOPES
+  auth-api: src/auth/, tests/auth.test.mjs
+  billing-api: src/billing/, tests/billing.test.mjs
+
+Next: show one package inside the lease/brief, or claim an idle package.
+
+==============================================================================
+7. Integrate submitted work one commit at a time
+==============================================================================
+$ agentlink integrate auth-api
+Integrated "auth-api" into agentlink/integration.
+Package commit: fed959cdaaba
+Integration head: 173af4a371fc
+Changed files (2):
+  - src/auth/auth.mjs
+  - tests/auth.test.mjs
+
+Land when ready: git switch main && git merge --ff-only agentlink/integration
+Check status: agentlink status
+$ agentlink integrate billing-api
+Integrated "billing-api" into agentlink/integration.
+Package commit: f01eb9d14d29
+Integration head: ae69b3e62b1a
+Changed files (2):
+  - src/billing/billing.mjs
+  - tests/billing.test.mjs
+
+Land when ready: git switch main && git merge --ff-only agentlink/integration
+Check status: agentlink status
+$ agentlink status
+AgentLink · taskflow-demo
+Demo project: two owners add role validation and money rounding in parallel.
+Root: E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow
+Integration: agentlink/integration — 4 ahead, 0 behind main
+
+PACKAGE      OWNER  STATE       GEN  LEASE / SUBMISSION
+-----------  -----  ----------  ---  ---------------------------
+auth-api     alice  integrated  g1   fed959cdaaba → 173af4a371fc
+billing-api  bob    integrated  g1   f01eb9d14d29 → ae69b3e62b1a
+
+WRITE SCOPES
+  auth-api: src/auth/, tests/auth.test.mjs
+  billing-api: src/billing/, tests/billing.test.mjs
+
+Next: show one package inside the lease/brief, or claim an idle package.
+
+$ git log --oneline --decorate --graph --all -n 10
+*   ae69b3e (agentlink/integration) agentlink: integrate billing-api (generation 1)
+|\  
+| * f01eb9d (agentlink/billing-api-g1) agentlink: billing-api (generation 1)
+* |   173af4a agentlink: integrate auth-api (generation 1)
+|\ \  
+| |/  
+|/|   
+| * fed959c (agentlink/auth-api-g1) agentlink: auth-api (generation 1)
+|/  
+* 3d1e8f0 (HEAD -> main) Initial TaskFlow demo project
+
+Main still points at the initial commit until the lead lands the integration branch.
+
+==============================================================================
+8. Land the integration branch onto main and verify
+==============================================================================
+$ git merge --ff-only agentlink/integration
+ae69b3e agentlink: integrate billing-api (generation 1)
+173af4a agentlink: integrate auth-api (generation 1)
+f01eb9d agentlink: billing-api (generation 1)
+fed959c agentlink: auth-api (generation 1)
+3d1e8f0 Initial TaskFlow demo project
+$ agentlink status
+AgentLink · taskflow-demo
+Demo project: two owners add role validation and money rounding in parallel.
+Root: E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow
+Integration: agentlink/integration — 0 ahead, 0 behind main
+
+PACKAGE      OWNER  STATE       GEN  LEASE / SUBMISSION
+-----------  -----  ----------  ---  ---------------------------
+auth-api     alice  integrated  g1   fed959cdaaba → 173af4a371fc
+billing-api  bob    integrated  g1   f01eb9d14d29 → ae69b3e62b1a
+
+WRITE SCOPES
+  auth-api: src/auth/, tests/auth.test.mjs
+  billing-api: src/billing/, tests/billing.test.mjs
+
+Next: show one package inside the lease/brief, or claim an idle package.
+$ node tests/auth.test.mjs  (on main after landing)
+auth tests passed (role rules included)
+$ node tests/billing.test.mjs  (on main after landing)
+billing tests passed (rounding included)
+
+DEMO COMPLETE — both changes landed, both acceptance scripts pass on main.
+Project to inspect: E:\AI_deepseek_work\不同地区多Agent协同工作项目\examples\demo-taskflow

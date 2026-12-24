@@ -1,0 +1,15 @@
+[[permission]]
+identifier = "allow-update-commands"
+description = "Allows the localhost Studio page to read the app version and run the signed updater."
+commands.allow = [
+  "app_version",
+  "check_update",
+  "install_update",
+]
+
+[[permission]]
+identifier = "allow-backend-status"
+description = "Allows the embedded loading page to poll whether the bundled Node backend is ready."
+commands.allow = [
+  "backend_status",
+]

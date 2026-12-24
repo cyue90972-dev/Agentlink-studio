@@ -1,0 +1,73 @@
+/**
+ * Centralized metadata for the AgentLink Studio official website.
+ * Update via scripts/configure-release.mjs when binding your production domain and GitHub repo.
+ */
+export const SITE_CONFIG = Object.freeze({
+  productName: 'AgentLink Studio',
+  designLabel: 'Architectural Optical Stage',
+  version: '0.2.15',
+  nextPublicReleaseVersion: '0.2.15',
+  stageBadge: 'Windows x64 · 邀请制小团队 Beta',
+  siteUrl: 'https://overlinkstudio.work',
+  hubUrl: 'https://hub.overlinkstudio.work',
+  githubRepoUrl: 'https://github.com/cyue90972-dev/Agentlink-studio',
+  releaseDownloadUrl: 'https://github.com/cyue90972-dev/Agentlink-studio/releases/latest',
+  releaseNotesUrl: 'https://github.com/cyue90972-dev/Agentlink-studio/releases',
+  docsUrl: 'https://github.com/cyue90972-dev/Agentlink-studio/tree/main/docs',
+  deployGuideUrl: 'https://github.com/cyue90972-dev/Agentlink-studio/blob/main/docs/network-deploy.md',
+  license: 'MIT',
+  heroArt: 'hero-optical-stage.jpg',
+  scopeArt: 'scope-modules-art.jpg',
+  harnessArt: 'harness-optical-router.jpg',
+  horizonArt: 'global-optical-horizon.jpg',
+  screenshots: [
+    {
+      id: 'overview',
+      tabLabel: '01 协同总览',
+      badge: '浅色纸感 · 链路状态',
+      title: '协同总览与实时链路状态',
+      caption: '聚合跨地区项目档案、工作包交付进度与本机执行引擎连接状态。',
+      file: 'v6-overview-light.png',
+    },
+    {
+      id: 'workspace',
+      tabLabel: '02 任务看板',
+      badge: '四列状态机 · 安全回传',
+      title: '四列任务看板与本地回传通道',
+      caption: '从待认领、进行中、待验收到已集成全程追踪，集成后自动 ff-only 回传上传者原目录。',
+      file: 'v6-workspace-light.png',
+    },
+    {
+      id: 'scopemap',
+      tabLabel: '03 范围地图',
+      badge: 'Scope Map · 冲突全景',
+      title: '仓库写入范围地图（Scope Map）',
+      caption: '清晰呈现每个目录与文件的写入归属，点击空闲路径即可直接划定新工作包。',
+      file: 'v6-scopemap-light.png',
+    },
+    {
+      id: 'darkmode',
+      tabLabel: '04 夜间石墨',
+      badge: 'Night Graphite',
+      title: '浅色纸感与夜间石墨一键切换',
+      caption: '为长时间协同编码调校的低眩光深色工作台，保持层级与信息密度平衡。',
+      file: 'v6-workspace-dark.png',
+    },
+    {
+      id: 'drawer',
+      tabLabel: '05 执行流',
+      badge: '实时日志 · 可取消',
+      title: '本机 Agent 实时执行流抽屉',
+      caption: '完整记录独立工作副本中的文件读写与验收输出，支持随时取消并自动释放 Hub 租约。',
+      file: 'v6-run-drawer.png',
+    },
+    {
+      id: 'scope-editor',
+      tabLabel: '06 划域与权限',
+      badge: '分栏范围编辑器',
+      title: '文件树点选写范围与依赖门禁',
+      caption: '无需手写 glob；点目录即整棵子树，支持配置前置依赖、验收命令与逐工作包 Harness。',
+      file: 'v6-scope-editor.png',
+    },
+  ],
+});

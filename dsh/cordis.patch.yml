@@ -1,0 +1,4 @@
+- insert:
+    - id: agentlink
+      name: agentlink-mvp
+      config: {}

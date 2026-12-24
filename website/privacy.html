@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>隐私说明 · Privacy Notice — AgentLink Studio</title>
+  <meta name="description" content="AgentLink Studio 隐私说明：零遥测、零第三方追踪，项目源码与协作数据完全由你自建的 Hub 与本机掌控。" />
+  <link rel="icon" href="assets/icon.png" type="image/png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-motion="full">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="返回 AgentLink Studio 首页">
+        <img src="assets/icon.png" alt="" width="24" height="24" />
+        <span>AgentLink Studio</span>
+      </a>
+
+      <nav class="header-nav" aria-label="页面导航">
+        <a href="index.html#isolation">
+          <span class="nav-zh">写范围隔离</span>
+          <span class="nav-en">Architecture</span>
+        </a>
+        <a href="index.html#interface">
+          <span class="nav-zh">界面实景</span>
+          <span class="nav-en">Interface</span>
+        </a>
+        <a href="index.html#regions">
+          <span class="nav-zh">跨网部署</span>
+          <span class="nav-en">Regions</span>
+        </a>
+      </nav>
+
+      <a class="header-download" href="index.html">
+        <span>返回首页</span>
+        <span class="dl-sep">/</span>
+        <span class="dl-en">Home</span>
+      </a>
+    </div>
+    <div class="scroll-filament" id="scroll-filament" aria-hidden="true"></div>
+  </header>
+
+  <main class="doc-main" id="top">
+    <div class="wrap doc-wrap">
+      <header class="doc-header">
+        <p class="eyebrow mono">PRIVACY NOTICE · 隐私说明</p>
+        <h1 class="bilingual-h2 doc-title">
+          <span class="h2-en">Privacy Notice.</span>
+          <span class="h2-zh">你的代码和数据，只留在你的电脑和自建服务器里。</span>
+        </h1>
+        <p class="doc-meta mono">
+          最后更新 · Last Updated: 2026-12-25 &nbsp;·&nbsp; 适用版本 v<span data-bind="version">0.2.15</span>+
+        </p>
+      </header>
+
+      <section class="doc-summary-grid" aria-label="核心原则摘要">
+        <article class="doc-pill-card">
+          <span class="mono">01 / NO TELEMETRY</span>
+          <strong>零遥测与追踪</strong>
+          <p>官网和桌面端都不嵌入第三方统计、广告像素、字体 CDN 或静默上报。</p>
+        </article>
+        <article class="doc-pill-card">
+          <span class="mono">02 / SELF-HOSTED</span>
+          <strong>数据完全自托管</strong>
+          <p>项目仓库与成员记录只存在你或团队自建的 Hub 服务器中，作者不中转任何源码。</p>
+        </article>
+        <article class="doc-pill-card">
+          <span class="mono">03 / LOCAL AGENT</span>
+          <strong>本机引擎直连</strong>
+          <p>AgentLink Studio 不代管、不截留你的大模型 API Key，任务由本机已登录 CLI 直接执行。</p>
+        </article>
+      </section>
+
+      <article class="doc-article">
+        <section class="doc-section">
+          <h2>01 · 本官网收集哪些数据？<span class="mono">Official Website</span></h2>
+          <p>
+            本网站为纯静态页面，不依赖任何第三方统计脚本、分析平台、广告网络或外部字体 CDN，也不设置追踪型 Cookie。
+          </p>
+          <ul>
+            <li><strong>本地界面偏好</strong>：仅在你的浏览器 <code>localStorage</code> 中保存 <code>agentlink_site_theme</code>（浅色 / 深色主题选择），该键值不会回传给任何服务器。</li>
+            <li><strong>基础访问日志</strong>：承载本网站的反向代理（如站点管理员部署的 Caddy）可能按惯例记录标准 HTTP 访问日志（IP、请求路径、时间戳、状态码），仅用于运维排障与安全防刷。</li>
+          </ul>
+        </section>
+
+        <section class="doc-section">
+          <h2>02 · 桌面端在本机保存哪些数据？<span class="mono">Desktop Workbench</span></h2>
+          <p>
+            AgentLink Studio 桌面端默认将本地运行数据存放在 <code>%APPDATA%\AgentLink Studio</code>（可通过环境变量 <code>AGENTLINK_STUDIO_DATA_DIR</code> 修改）：
+          </p>
+          <ul>
+            <li><code>studio.json</code>：你配置的 Hub 地址、当前登录会话的 Access / Refresh Token 以及本地项目路径映射。<strong>此文件含登录凭据，请勿分享给他人或提交至公开仓库。</strong></li>
+            <li><code>runs/</code>：本机 Agent 的执行状态、工具调用日志与异常中断恢复所需的租约记录。</li>
+            <li><code>workspaces/</code>：认领工作包时临时克隆的隔离工作副本；任务集成完成、取消或释放认领后自动清理。</li>
+            <li><code>hub-data/</code>：仅在你使用本机内嵌 Hub 时产生。</li>
+          </ul>
+          <p>
+            卸载程序默认保留上述数据目录以防误删未同步项目；如需彻底清除本机痕迹，退出登录后手动删除 <code>%APPDATA%\AgentLink Studio</code> 即可。
+          </p>
+        </section>
+
+        <section class="doc-section">
+          <h2>03 · 自托管 Hub 服务端保存哪些数据？<span class="mono">Self-Hosted Hub</span></h2>
+          <p>
+            当你连接到团队自建的公网 Hub（例如 <code data-bind="hubUrl">https://hub.overlinkstudio.work</code>）时，以下数据仅存放在该服务器的 Hub 数据目录（默认 <code>/var/lib/agentlink-hub</code>），由该服务器的运维管理员控制：
+          </p>
+          <ul>
+            <li><code>state.json</code>（及容灾副本 <code>.bak</code>）：账号名、经 Node.js <code>scrypt</code> 加盐哈希后的密码摘要、经 SHA-256 哈希后的令牌与一次性恢复码、项目成员与五级角色、工作包写范围及租约状态。</li>
+            <li><code>git/</code>：项目只读真相裸仓库与各成员独立的推送分支命名空间。</li>
+            <li><code>audit.log</code>：仅记录接口请求的审计元数据（来源 IP、HTTP 方法、请求路径、状态码、用户 ID、耗时），<strong>绝不记录请求正文、明文密码或 Bearer Token</strong>。</li>
+          </ul>
+          <p>
+            使用默认部署脚本时，每日一致性备份仅保留在服务器本地 <code>/var/backups/agentlink-hub</code>，默认自动清理 14 天前的旧快照。
+          </p>
+        </section>
+
+        <section class="doc-section">
+          <h2>04 · 本机第三方 AI Agent 与代码去向<span class="mono">Local Harnesses</span></h2>
+          <p>
+            当你点击派发任务给本机执行引擎（DSH Agent Bridge、Codex CLI、Gemini CLI、Qwen Code、Kimi Code）时，代码文件读取与大模型推理请求均由你电脑上自行安装并登录的对应客户端发起，遵循各 AI 服务商各自的隐私条款。
+          </p>
+          <ul>
+            <li>AgentLink Studio 仅在本机隔离工作副本中调用你选定的 Harness，不向软件作者回传代码、提示词或对话内容。</li>
+            <li>Hub 在执行工作包验收命令时使用环境变量白名单，主动剥离无关的本机 API Key 与 Hub 内部密钥。</li>
+          </ul>
+        </section>
+
+        <section class="doc-section">
+          <h2>05 · 自动更新检查与外部链接<span class="mono">Updates &amp; External Links</span></h2>
+          <ul>
+            <li><strong>手动触发更新检查</strong>：桌面端仅在你主动点击「设置 → 检查更新」时，向配置的 HTTPS 更新清单地址请求版本信息，不附带设备序列号或个人身份信息；下载安装包前会通过 <code>Minisign</code> 公钥严格校验签名。</li>
+            <li><strong>第三方站点</strong>：点击官网中的 GitHub 仓库、Releases 安装包或文档链接将跳转至 GitHub，届时适用 GitHub 的隐私声明。</li>
+          </ul>
+        </section>
+
+        <section class="doc-section">
+          <h2>06 · 你的数据控制权与联系方式<span class="mono">Control &amp; Contact</span></h2>
+          <p>
+            由于 AgentLink Studio 采用开源自托管模式，你和你的团队对所有数据拥有完全控制权：
+          </p>
+          <ul>
+            <li><strong>撤销会话与删除本机数据</strong>：可在设置中点击退出登录立即吊销 Hub 会话，并删除本机数据目录。</li>
+            <li><strong>删除服务端数据</strong>：联系你所加入团队的 Hub 管理员移除账号/项目，或由自托管管理员直接清理服务器数据目录与备份。</li>
+            <li><strong>隐私与安全反馈</strong>：如发现隐私隐患或安全漏洞，欢迎前往 <a class="doc-inline-link" data-bind-href="githubRepoUrl" href="https://github.com/cyue90972-dev/Agentlink-studio" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> 提交 Issue 与维护者联系。</li>
+          </ul>
+        </section>
+      </article>
+
+      <div class="doc-back-row">
+        <a class="cta-pill" href="index.html">← 返回官网首页 · Back to Home</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-row">
+        <div class="footer-left">
+          <img src="assets/icon.png" alt="" width="20" height="20" />
+          <span>AgentLink Studio</span>
+          <span class="sep">·</span>
+          <span class="mono">v<span data-bind="version">0.2.15</span></span>
+        </div>
+        <div class="footer-links">
+          <button class="footer-theme-btn" id="btn-toggle-theme" type="button">切换深色模式</button>
+          <a href="index.html">首页</a>
+          <a data-bind-href="githubRepoUrl" href="https://github.com/cyue90972-dev/Agentlink-studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a data-bind-href="docsUrl" href="https://github.com/cyue90972-dev/Agentlink-studio/tree/main/docs" target="_blank" rel="noopener noreferrer">Docs</a>
+          <a href="#top">Top ↑</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast-host" id="toast-host" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

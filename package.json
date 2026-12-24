@@ -1,0 +1,69 @@
+{
+  "name": "agentlink-mvp",
+  "version": "0.2.15",
+  "private": true,
+  "description": "AgentLink Studio: upload a Git project, draw write scopes on a file tree, dispatch work packages to a local DSH agent, verify and integrate through a Hub, and sync the result back to the uploader's local folder.",
+  "type": "module",
+  "main": "./dsh/index.js",
+  "bin": {
+    "agentlink": "./bin/agentlink.mjs"
+  },
+  "exports": {
+    ".": "./dsh/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh/cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "files": [
+    "bin",
+    "src",
+    "dsh",
+    "hub",
+    "studio",
+    "scripts",
+    "packaging",
+    "locale",
+    "docs",
+    "icon.svg",
+    "start-studio.cmd",
+    "README.md",
+    "LICENSE",
+    "package.json"
+  ],
+  "scripts": {
+    "test": "node scripts/run-tests.mjs",
+    "demo": "node scripts/demo.mjs",
+    "studio": "node scripts/start-studio.mjs",
+    "studio:demo-repo": "node scripts/make-studio-demo-repo.mjs",
+    "studio:e2e": "node scripts/studio-ui-e2e.mjs",
+    "studio:live": "node scripts/live-agent-e2e.mjs",
+    "studio:reliability-ui": "node scripts/studio-reliability-ui.mjs",
+    "studio:harness-ui": "node scripts/studio-harness-ui.mjs",
+    "studio:lifecycle-ui": "node scripts/studio-lifecycle-ui.mjs",
+    "studio:doctor": "node scripts/studio-doctor.mjs",
+    "dist:build": "node scripts/build-distribution.mjs",
+    "dist:verify": "node scripts/verify-distribution.mjs",
+    "tauri:prepare": "node scripts/tauri/prepare.mjs",
+    "tauri:dev": "node scripts/tauri/prepare.mjs && tauri dev",
+    "tauri:build": "tauri build --bundles nsis",
+    "tauri:bundle": "tauri bundle --bundles nsis",
+    "tauri:verify": "node scripts/tauri/verify-tauri.mjs",
+    "tauri:update-server": "node scripts/tauri/update-server.mjs",
+    "tauri:verify-update": "node scripts/tauri/verify-update.mjs",
+    "tauri:verify-update-ui": "node scripts/tauri/verify-update-ui.mjs",
+    "tauri:verify-preflight": "node scripts/tauri/verify-preflight.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "playwright-core": "^1.66.1"
+  }
+}

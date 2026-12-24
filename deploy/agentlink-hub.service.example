@@ -1,0 +1,31 @@
+# Install as /etc/systemd/system/agentlink-hub.service (or let deploy/vps-install.sh render it).
+# Hub MUST stay bound to 127.0.0.1:8787; Caddy terminates TLS on :443.
+[Unit]
+Description=AgentLink Hub (Invite-Only Multi-Agent Coordination Server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agentlink
+Group=agentlink
+WorkingDirectory=/opt/agentlink
+ExecStart=/usr/bin/node hub/server.mjs --host 127.0.0.1 --port 8787 --data /var/lib/agentlink-hub --quiet
+Environment=AGENTLINK_HUB_TRUST_PROXY=1
+Environment=AGENTLINK_HUB_API_RATE_LIMIT=600
+Environment=AGENTLINK_HUB_USER_RATE_LIMIT=300
+Environment=AGENTLINK_HUB_AUTH_RATE_LIMIT=20
+Environment=AGENTLINK_HUB_REGISTER_RATE_LIMIT=60
+Environment=AGENTLINK_HUB_LOGIN_FAILURE_LIMIT=5
+Environment=AGENTLINK_HUB_LOGIN_LOCK_SECONDS=300
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/agentlink-hub
+
+[Install]
+WantedBy=multi-user.target

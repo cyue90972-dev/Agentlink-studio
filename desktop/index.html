@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AgentLink Studio</title>
+  <style>
+    :root {
+      --paper: #edf0ea;
+      --surface: rgba(255, 255, 255, 0.82);
+      --ink: #080c0c;
+      --secondary: #4e5e57;
+      --muted: #6e7e77;
+      --line: rgba(8, 12, 12, 0.09);
+      --signal: #f5e600;
+      --signal-ink: #6c6200;
+      --cyan-ink: #0a7a82;
+      --coral: #bd452f;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      position: relative;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(rgba(8, 12, 12, 0.032) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(8, 12, 12, 0.032) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+    .reticle {
+      position: fixed;
+      right: -120px;
+      bottom: -140px;
+      width: 460px;
+      height: 460px;
+      border-radius: 50%;
+      border: 1px solid rgba(8, 12, 12, 0.06);
+      pointer-events: none;
+    }
+    .reticle::after {
+      content: "";
+      position: absolute;
+      inset: 58px;
+      border-radius: 50%;
+      border: 1px dashed rgba(108, 98, 0, 0.18);
+      animation: spin 32s linear infinite;
+    }
+    .card {
+      position: relative;
+      width: min(540px, calc(100vw - 44px));
+      padding: 36px 38px 32px;
+      border: 1px solid rgba(8, 12, 12, 0.09);
+      border-radius: 24px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 28px 72px -34px rgba(8, 12, 12, 0.28);
+      overflow: hidden;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      left: 38px;
+      top: 0;
+      width: 68px;
+      height: 4px;
+      border-radius: 0 0 4px 4px;
+      background: var(--signal);
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .logo {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      border: 1px solid rgba(8, 12, 12, 0.1);
+      background: #ffffff;
+      box-shadow: 0 8px 20px -12px rgba(8, 12, 12, 0.25);
+    }
+    .eyebrow {
+      color: var(--signal-ink);
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+    }
+    .brand-name {
+      margin-top: 2px;
+      font-family: "Bahnschrift", "Segoe UI", sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    h1 {
+      margin: 22px 0 0;
+      font-size: 26px;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    h1 span {
+      position: relative;
+      display: inline-block;
+    }
+    h1 span::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -3px;
+      width: 52px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--signal);
+    }
+    .sub {
+      margin: 12px 0 0;
+      color: var(--secondary);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+    .status-wrap {
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 650;
+      font-size: 13.5px;
+    }
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(8, 12, 12, 0.14);
+      border-top-color: var(--ink);
+      border-right-color: var(--signal-ink);
+      border-radius: 50%;
+      animation: spin 0.78s linear infinite;
+      flex: none;
+    }
+    .progress-bar {
+      margin-top: 12px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(8, 12, 12, 0.08);
+      overflow: hidden;
+    }
+    .progress-bar i {
+      display: block;
+      width: 38%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--signal), var(--cyan-ink));
+      animation: slide 1.6s ease-in-out infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(310%); }
+    }
+    .detail {
+      margin: 10px 0 0;
+      color: var(--secondary);
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .hint {
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 11.5px;
+      line-height: 1.65;
+    }
+    .hint code {
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(8, 12, 12, 0.06);
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11px;
+      color: var(--ink);
+    }
+    .error {
+      margin-top: 12px;
+      color: var(--coral);
+      border: 1px solid rgba(189, 69, 47, 0.25);
+      border-left: 3px solid var(--coral);
+      background: rgba(255, 106, 61, 0.08);
+      border-radius: 0 10px 10px 0;
+      padding: 12px 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="reticle" aria-hidden="true"></div>
+  <main class="card">
+    <div class="brand-row">
+      <div class="logo" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="7" width="11" height="10" rx="3" stroke="#0a7a82" stroke-width="2.1"/>
+          <rect x="10" y="7" width="11" height="10" rx="3" stroke="#6c6200" stroke-width="2.1"/>
+          <circle cx="12" cy="12" r="2.6" fill="#f5e600" stroke="#080c0c" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="eyebrow">OVERLINK · DESKTOP RUNTIME</div>
+        <div class="brand-name">AGENTLINK STUDIO</div>
+      </div>
+    </div>
+    <h1>本机<span>协同工作台</span></h1>
+    <p class="sub">正在启动本地 Studio 服务与内嵌 Hub。你的 Agent 仍在这台电脑上执行，代码与运行日志保留在本机。</p>
+    <div class="status-wrap">
+      <div class="status"><span class="spinner" id="spinner"></span><span id="status">正在准备本机环境…</span></div>
+      <div class="progress-bar" id="progress-bar"><i></i></div>
+      <div class="detail" id="detail">加载内置 Node 运行时</div>
+      <div class="error hidden" id="error"></div>
+      <p class="hint">首次启动会初始化 <code>%APPDATA%\AgentLink Studio</code> 并在空闲端口启动 Hub。<br>排查问题时请查看该目录下的 <code>tauri.log</code>。</p>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const statusEl = document.getElementById('status');
+      const detailEl = document.getElementById('detail');
+      const errorEl = document.getElementById('error');
+      const spinner = document.getElementById('spinner');
+      const progressBar = document.getElementById('progress-bar');
+      const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+      if (!invoke) {
+        spinner.classList.add('hidden');
+        progressBar.classList.add('hidden');
+        statusEl.textContent = '需要通过 AgentLink Studio 桌面应用启动';
+        detailEl.textContent = '当前页面没有连到 Tauri 后端。';
+        return;
+      }
+      let attempts = 0;
+      function showError(message) {
+        spinner.classList.add('hidden');
+        progressBar.classList.add('hidden');
+        statusEl.textContent = '本机后端未能启动';
+        detailEl.textContent = '请关闭本窗口后重新打开应用；如仍失败，可运行 app 目录下的调试启动器，或查看 tauri.log。';
+        errorEl.textContent = message;
+        errorEl.classList.remove('hidden');
+      }
+      async function poll() {
+        try {
+          const state = await invoke('backend_status');
+          if (state && state.error) { showError(state.error); return; }
+          if (state && state.url) {
+            statusEl.textContent = '工作台已就绪，正在进入…';
+            detailEl.textContent = state.url;
+            window.location.replace(state.url);
+            return;
+          }
+          attempts += 1;
+          detailEl.textContent = attempts > 12
+            ? '仍在等待后端就绪（初次启动会初始化 Hub 与数据目录）…'
+            : '加载内置 Node 运行时并启动 Studio API…';
+          setTimeout(poll, 250);
+        } catch (error) {
+          detailEl.textContent = String(error && error.message ? error.message : error);
+          setTimeout(poll, 600);
+        }
+      }
+      poll();
+    })();
+  </script>
+</body>
+</html>

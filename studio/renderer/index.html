@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>AgentLink Studio</title>
+  <link rel="icon" href="./icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./product.css" />
+</head>
+<body data-view="dashboard" data-motion="full">
+  <div class="bg-stage" aria-hidden="true"><canvas id="aether-canvas"></canvas></div>
+  <!-- Inline icon sprite. Kept local so the demo works offline. -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5"/><rect x="14" y="3.5" width="6.5" height="6.5"/><rect x="3.5" y="14" width="6.5" height="6.5"/><rect x="14" y="14" width="6.5" height="6.5"/><path d="M14 17.25h6.5M17.25 14v6.5"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M4 7.5h10.5l2.5 2.5H20v9.5H4z"/><path d="M4 7.5V4.5h8l2 2.5"/><path d="M10.5 12.5h5"/></symbol>
+    <symbol id="i-motion" viewBox="0 0 24 24"><path d="M4 17.5 9.5 6.5M10.5 17.5 16 6.5M17 17.5l3-6"/><path d="M3.5 20h17"/></symbol>
+    <symbol id="i-system" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/><path d="M8.5 5.3 16.5 10"/></symbol>
+    <symbol id="i-command" viewBox="0 0 24 24"><path d="M9 7.5a2.5 2.5 0 1 0-2.5 2.5H17a2.5 2.5 0 1 0-2.5-2.5v9a2.5 2.5 0 1 0 2.5-2.5H6.5A2.5 2.5 0 1 0 9 16.5z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m12 3 1.4 2.2 2.6-.4.7 2.6 2.3 1.3-1 2.4 1 2.4-2.3 1.3-.7 2.6-2.6-.4L12 20l-1.4-2.2-2.6.4-.7-2.6-2.3-1.3 1-2.4-1-2.4 2.3-1.3.7-2.6 2.6.4z"/><circle cx="12" cy="11.5" r="2.7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="5.7"/><path d="m15 15 4.7 4.7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5h6.2l2 2.2H20.5v10.8h-17z"/><path d="M3.5 7.5V4.5h6.2l2 2.2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.5h7.5l4.5 4.5v12.5H6z"/><path d="M13.5 3.5V8H18M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 8.5V4l-2 2A8 8 0 1 0 20 12"/><path d="M19.5 4h-4.6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19v-2c0-2.2 2.2-3.5 5.5-3.5s5.5 1.3 5.5 3.5v2"/><path d="M15.5 6.2a2.8 2.8 0 0 1 0 5.3M17 13.7c2.2.4 3.5 1.5 3.5 3.3v2"/></symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19v-2c0-2.2 2.2-3.5 5.5-3.5 1.4 0 2.7.2 3.8.7"/><path d="M18 9v7M14.5 12.5h7"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m9.5 14.5 5-5"/><path d="M7.5 16.5 5.8 18.2a4 4 0 0 1-5.6-5.6l3.3-3.3a4 4 0 0 1 5.6 0"/><path d="m16.5 7.5 1.7-1.7a4 4 0 0 1 5.6 5.6l-3.3 3.3a4 4 0 0 1-5.6 0" transform="translate(-3 -2)"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5L20 6.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="10.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2.7"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11.5" height="12.5"/><path d="M16 8V3.5H4.5V16H8"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15.5v5h16v-5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.5l3.5 2"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M3.5 4.5h17v15h-17z"/><path d="m7 9 3.2 3L7 15M12.5 15h4.5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h5.5l-1 8L18.5 10H13z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 4.6-3.1 7.8-8 9-4.9-1.2-8-4.4-8-9V6z"/><path d="m8.3 12.1 2.4 2.4 5-5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5L12 12.5 3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5L20.5 16"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5.5 17.5h13l-1.6-2.2V10a4.9 4.9 0 0 0-9.8 0v5.3z"/><path d="M10 20h4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 4h7v7M20 4 10.5 13.5"/><path d="M10 5H4v15h15v-6"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V3.5h13l-2.7 4.7L18 13H5"/></symbol>
+  </svg>
+
+  <div id="app" class="app">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="side-grain" aria-hidden="true"></div>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <img src="./icon.png" alt="" width="40" height="40" draggable="false" />
+        </div>
+        <div class="brand-copy">
+          <div class="brand-name">AGENTLINK</div>
+          <div class="brand-sub">STUDIO <span>/</span> OVERLINK <span class="brand-edition">03</span></div>
+        </div>
+      </div>
+
+      <div class="side-version">
+        <span class="mono">SIGNAL SYSTEM</span>
+        <b class="mono" id="side-version-value">0.2.14</b>
+        <span class="side-version-line"></span>
+        <span class="side-version-dot" aria-hidden="true"></span>
+      </div>
+
+      <div class="side-section">
+        <nav class="side-nav" aria-label="界面切换">
+          <button class="nav-item is-active" type="button" data-nav="dashboard" aria-current="page">
+            <span class="nav-idx mono">01</span>
+            <span class="nav-icon"><svg class="icon"><use href="#i-grid"/></svg></span>
+            <span class="nav-copy"><b>协同总览</b></span>
+            <span class="nav-pill mono" id="nav-project-count">0</span>
+          </button>
+          <button class="nav-item" type="button" data-nav="workspace">
+            <span class="nav-idx mono">02</span>
+            <span class="nav-icon"><svg class="icon"><use href="#i-archive"/></svg></span>
+            <span class="nav-copy"><b>项目工作台</b></span>
+            <span class="nav-pill nav-pill-run mono hidden" id="nav-running-badge">0 RUN</span>
+          </button>
+        </nav>
+      </div>
+
+      <section class="side-projects" id="sidebar-projects-wrap" aria-label="最近项目快捷切换">
+        <div class="side-projects-head">
+          <span class="mono">RECENT PROJECTS</span>
+          <button class="side-projects-add" type="button" data-action="new-project" title="上传新项目">+ 上传</button>
+        </div>
+        <div class="side-projects-list" id="sidebar-projects"></div>
+      </section>
+
+      <div class="side-spacer"></div>
+
+      <section class="side-telemetry" aria-label="连接状态">
+        <div class="tele-head mono">LINK STATUS</div>
+        <div class="tele-block" id="agent-status">
+          <div class="tele-row"><span class="tele-label"><i class="pulse-dot"></i>LOCAL AGENT</span><span class="tele-state good">READY</span></div>
+          <div class="tele-name">DSH Agent Bridge</div>
+        </div>
+        <div class="tele-block" id="hub-status">
+          <div class="tele-row"><span class="tele-label"><i class="pulse-dot cyan"></i>HUB UPLINK</span><span class="tele-state good">STABLE</span></div>
+          <div class="tele-name"><span>127.0.0.1:8787</span><span class="mono tele-latency">12ms</span></div>
+        </div>
+      </section>
+
+      <div class="side-user">
+        <div class="avatar avatar-cc avatar-lg">--</div>
+        <div class="side-user-copy"><b>加载中…</b><span>本机身份</span></div>
+        <button class="icon-button icon-button-dark" type="button" data-action="open-settings" aria-label="打开设置" title="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
+      </div>
+    </aside>
+
+    <div class="frame">
+      <canvas id="aether-fx" class="frame-line-canvas" aria-hidden="true"></canvas>
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="crumb-root mono">AGENTLINK <span>/</span> STUDIO</span>
+          <span class="crumb-divider" aria-hidden="true"></span>
+          <span class="top-crumb" id="top-crumb">协同总览</span>
+          <span class="top-index mono" id="top-index">01</span>
+        </div>
+        <div class="topbar-right">
+          <button class="top-command" type="button" data-action="open-command" aria-label="打开快捷指令">
+            <svg class="icon"><use href="#i-search"/></svg><span>快速指令</span><kbd>Ctrl K</kbd>
+          </button>
+          <button class="top-chip" id="btn-toggle-motion" type="button" data-action="toggle-motion" title="切换 V5 动态效果（开启或减弱）">✦ 动效: 开</button>
+          <button class="top-chip" id="btn-toggle-theme" type="button" data-action="toggle-theme" title="切换浅色纸感 / 深色夜间主题">☀ 浅色纸感</button>
+          <button class="icon-button top-icon hidden" id="btn-top-invite" type="button" data-action="open-invite" aria-label="邀请成员" title="邀请成员"><svg class="icon"><use href="#i-user-plus"/></svg></button>
+          <button class="icon-button top-icon" id="btn-settings" type="button" data-action="open-settings" aria-label="打开设置" title="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
+        </div>
+      </header>
+
+      <main class="page-scroll" id="view-root">
+        <!-- ───────────────────────── 01 · DASHBOARD ───────────────────────── -->
+        <section class="view is-active" id="view-dashboard" data-view="dashboard" aria-label="协同总览">
+          <div class="page-inner dash-inner">
+            <div id="hub-banner-host"></div>
+            <section class="hero reveal" style="--i:0" aria-labelledby="hero-title">
+              <div class="hero-grid-bg" aria-hidden="true"></div>
+              <div class="hero-copy">
+                <div class="overline"><span class="overline-mark">■</span> OVERLINK <span class="dim">/ 协同总览</span></div>
+                <h1 class="hero-title" id="hero-title"><span>协同，</span><span class="hl">沿链路发生。</span></h1>
+                <p class="hero-desc">上传、划域、执行、验收，汇成一条清晰可追踪的交付链路。</p>
+                <div class="hero-actions">
+                  <button class="btn btn-signal btn-lg" type="button" data-action="new-project"><svg class="icon"><use href="#i-plus"/></svg>上传项目</button>
+                  <button class="btn btn-ghost-dark btn-lg" type="button" data-action="join-project">加入项目</button>
+                  <button class="hero-hint" type="button" data-action="open-command"><kbd>Ctrl</kbd><kbd>K</kbd><span>快速指令</span></button>
+                </div>
+              </div>
+              <div class="hero-field" aria-hidden="true">
+                <canvas id="link-canvas"></canvas>
+                <div class="field-cap field-cap-top"><span>VECTOR LINK</span><span class="mono">03—04</span></div>
+                <div class="field-cap field-cap-bottom"><span><i class="dot-live"></i>LINK STABLE</span><span class="mono">04 NODES / 12MS</span></div>
+                <div class="hero-field-index mono">03</div>
+              </div>
+              <div class="hero-corner-card mono" aria-hidden="true"><span>REC</span><i></i><span>LIVE</span></div>
+            </section>
+
+            <section class="stat-rail reveal" style="--i:1" aria-label="关键指标">
+              <div class="stat-cell">
+                <div class="stat-top"><span class="stat-kicker mono">PROJECT ARCHIVES</span><span class="stat-trend">ALL CLEAR</span></div>
+                <div class="stat-main"><span class="stat-num" data-stat="projects">00</span><span class="stat-unit">项</span></div>
+                <div class="stat-foot"><span>项目档案</span><i class="stat-line"></i></div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-top"><span class="stat-kicker mono">WORK PACKAGES</span><span class="stat-trend">TOTAL</span></div>
+                <div class="stat-main"><span class="stat-num" data-stat="total">00</span><span class="stat-unit">个</span></div>
+                <div class="stat-foot"><span>工作包总数</span><i class="stat-line"></i></div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-top"><span class="stat-kicker mono">LIVE EXECUTIONS</span><span class="stat-trend pulse-text"><i></i>RUNNING</span></div>
+                <div class="stat-main"><span class="stat-num" data-stat="running">00</span><span class="stat-unit">条</span></div>
+                <div class="stat-foot"><span>执行中的链路</span><i class="stat-line"></i></div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-top"><span class="stat-kicker mono">INTEGRATED</span><span class="stat-trend">MERGED</span></div>
+                <div class="stat-main"><span class="stat-num" data-stat="integrated">00</span><span class="stat-unit">/ <span data-stat="total-small">0</span></span></div>
+                <div class="stat-foot"><span>已集成并回传</span><i class="stat-line"></i></div>
+              </div>
+            </section>
+
+            <section class="archive-section reveal" style="--i:2" aria-labelledby="archive-title">
+              <header class="section-head">
+                <div class="section-title">
+                  <span class="section-mark">01</span>
+                  <div><div class="section-overline mono">PROJECT ARCHIVE</div><h2 id="archive-title">项目档案</h2></div>
+                </div>
+                <div class="archive-controls">
+                  <div class="filter-tabs" role="tablist" aria-label="筛选项目">
+                    <button class="filter-tab is-active" type="button" data-filter="all" role="tab" aria-selected="true">全部</button>
+                    <button class="filter-tab" type="button" data-filter="owned" role="tab" aria-selected="false">我负责的</button>
+                    <button class="filter-tab" type="button" data-filter="active" role="tab" aria-selected="false">进行中</button>
+                  </div>
+                  <button class="text-control mono" id="btn-sort-projects" type="button" data-action="cycle-sort" title="切换项目排序方式">最近更新 <svg class="icon"><use href="#i-chevron-down"/></svg></button>
+                </div>
+              </header>
+              <div class="project-grid" id="project-grid"></div>
+            </section>
+
+            <section class="log-strip reveal" style="--i:3" aria-label="最近传输记录">
+              <div class="log-label"><span class="mono">TRANSMISSION LOG</span><strong>传输记录</strong></div>
+              <div class="log-items" id="dash-log-items"></div>
+              <button class="log-more" type="button" data-action="toast" data-msg="传输记录已是最新" aria-label="查看全部记录"><svg class="icon"><use href="#i-arrow-up-right"/></svg></button>
+            </section>
+          </div>
+        </section>
+
+        <!-- ───────────────────────── 02 · WORKSPACE ───────────────────────── -->
+        <section class="view" id="view-workspace" data-view="workspace" aria-label="项目工作台">
+          <div class="page-inner workspace-inner">
+            <header class="ws-head reveal" style="--i:0">
+              <div class="ws-head-main">
+                <button class="back-link mono" type="button" data-nav="dashboard"><svg class="icon"><use href="#i-arrow-left"/></svg>项目档案 / ALL PROJECTS</button>
+                <div class="overline ws-overline"><span class="overline-mark">◢</span> PROJECT DOSSIER <span class="dim">·</span> <span id="ws-code">001</span></div>
+                <div class="ws-title-row">
+                  <h1 id="ws-title">正在加载项目…</h1>
+                  <div class="ws-owner" id="ws-owner"></div>
+                </div>
+                <p class="ws-desc" id="ws-desc"></p>
+                <div class="ws-tags" id="ws-tags"></div>
+              </div>
+              <div class="ws-actions">
+                <button class="btn btn-ghost" type="button" data-action="refresh"><svg class="icon"><use href="#i-refresh"/></svg>刷新</button>
+                <button class="btn btn-ghost" type="button" data-action="invite"><svg class="icon"><use href="#i-user-plus"/></svg>邀请成员</button>
+                <button class="btn btn-signal" id="btn-new-package" type="button" data-action="new-package"><svg class="icon"><use href="#i-plus"/></svg>划分新区域</button>
+              </div>
+              <div class="ws-watermark mono" id="ws-watermark" aria-hidden="true">001</div>
+            </header>
+
+            <section class="uplink reveal hidden" style="--i:1" aria-label="上传者本地源">
+              <div class="uplink-icon"><svg class="icon"><use href="#i-upload"/></svg></div>
+              <div class="uplink-info">
+                <div class="overline">UPLINK <span class="dim">·</span> 上传者本地源</div>
+                <div class="uplink-path"><code id="uplink-path"></code><span class="branch-chip"><svg class="icon"><use href="#i-link"/></svg><span id="uplink-branch">main</span></span></div>
+              </div>
+              <div class="uplink-status" id="uplink-status"><i class="dot-live"></i><span></span></div>
+              <button class="btn btn-ghost-dark btn-sm" id="btn-show-origin" type="button" data-action="show-origin" title="在文件管理器中打开本地源目录"><svg class="icon"><use href="#i-folder"/></svg>打开目录</button>
+              <button class="btn btn-ghost-dark btn-sm" id="btn-sync-local" type="button" data-action="sync-origin"><svg class="icon"><use href="#i-refresh"/></svg>同步本地</button>
+            </section>
+
+            <section class="board-section reveal" style="--i:2" aria-labelledby="board-title">
+              <header class="board-head">
+                <div class="section-title">
+                  <span class="section-mark">02</span>
+                  <div><div class="section-overline mono">WORK PACKAGES</div><h2 id="board-title">任务看板</h2></div>
+                  <div class="ws-subtabs" id="ws-subtabs" role="tablist" aria-label="工作台视图切换">
+                    <button class="ws-subtab is-active" type="button" data-ws-tab="board" role="tab" aria-selected="true">任务看板</button>
+                    <button class="ws-subtab" type="button" data-ws-tab="scopemap" role="tab" aria-selected="false">范围地图</button>
+                  </div>
+                </div>
+                <div class="board-meta">
+                  <div class="board-controls" id="board-controls" aria-label="看板收纳与滑条控制">
+                    <button class="board-ctrl-btn is-active" id="btn-deck-mode" type="button" data-action="toggle-deck-mode" title="开启后任务过多时可上下叠加滑动">叠层滑条: 开</button>
+                    <button class="board-ctrl-btn" id="btn-fold-integrated" type="button" data-action="fold-integrated" title="折叠收纳全部已集成任务">折叠已完成</button>
+                    <button class="board-ctrl-btn" id="btn-fold-all" type="button" data-action="toggle-fold-all" title="一键折叠或展开全部任务卡片">全部折叠</button>
+                  </div>
+                  <span class="board-legend"><i></i>每个区域同一时刻只属于一个工作包</span>
+                  <span class="board-total mono" id="board-total">00 / 00 INTEGRATED</span>
+                </div>
+              </header>
+              <div class="board-scroll" id="panel-board"><div class="board" id="board"></div></div>
+              <div class="scopemap-panel hidden" id="panel-scopemap" aria-label="仓库写入范围地图">
+                <div class="scopemap-head">
+                  <div>
+                    <h3>仓库写入范围地图（Write Scope Map）</h3>
+                    <p>直观查看每个目录与文件当前归属的工作包，点选空闲路径即可直接划分新区域。</p>
+                  </div>
+                  <div class="scopemap-tools">
+                    <input class="tree-search" id="scopemap-search" type="text" placeholder="搜索目录或文件…" autocomplete="off" />
+                    <button class="btn btn-signal btn-sm" type="button" data-action="new-package">+ 划分新区域</button>
+                  </div>
+                </div>
+                <div class="scopemap-tree" id="scopemap-tree"></div>
+              </div>
+            </section>
+
+            <section class="log-strip ws-log reveal" style="--i:3" aria-label="项目动态">
+              <div class="log-label"><span class="mono">ACTIVITY STREAM</span><strong>最新动态</strong></div>
+              <div class="log-items" id="ws-log-items"></div>
+              <button class="log-more" type="button" data-action="toast" data-msg="已展示当前项目的最新动态" aria-label="查看全部动态"><svg class="icon"><use href="#i-arrow-up-right"/></svg></button>
+            </section>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Shared modal layer -->
+  <div class="modal-layer" id="modal-layer" aria-hidden="true"></div>
+
+  <!-- Run drawer -->
+  <div class="drawer-layer" id="drawer-layer" aria-hidden="true">
+    <div class="drawer-scrim" data-close-drawer></div>
+    <aside class="run-drawer" id="run-drawer" aria-label="运行日志与遥测" tabindex="-1"></aside>
+  </div>
+
+  <!-- Command palette -->
+  <div class="cmd-layer" id="cmd-layer" aria-hidden="true">
+    <div class="cmd-scrim" data-close-command></div>
+    <section class="cmd-panel" role="dialog" aria-modal="true" aria-label="快速指令">
+      <div class="cmd-head"><svg class="icon"><use href="#i-command"/></svg><span class="mono">QUICK COMMAND / 快速指令</span><kbd>ESC</kbd></div>
+      <div class="cmd-input-wrap"><svg class="icon"><use href="#i-search"/></svg><input id="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="输入指令或项目名…" aria-label="搜索指令" /></div>
+      <div class="cmd-list" id="cmd-list" role="listbox" aria-label="指令列表"></div>
+      <div class="cmd-foot mono"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>ENTER</kbd> 执行</span><span id="cmd-count">0 / 0</span></div>
+    </section>
+  </div>
+
+  <!-- Translucent signal flash on view / filter switches -->
+  <div class="switch-flicker" id="switch-flicker" aria-hidden="true"></div>
+
+  <!-- Toasts -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="./web-bridge.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
