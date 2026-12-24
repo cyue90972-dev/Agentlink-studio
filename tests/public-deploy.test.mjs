@@ -74,7 +74,7 @@ test('deploy templates and vps-install.sh satisfy dual-site HTTPS, 200MB Git pus
   assert.equal(script.includes('EXIT INT TERM'), true, 'Backup trap must catch EXIT INT TERM to guarantee Hub restart');
   assert.equal(script.includes('ExecStopPost=/bin/systemctl start agentlink-hub.service'), true, 'Backup unit must guarantee Hub restart via ExecStopPost');
   assert.equal(script.includes('TMP_CADDY'), true, 'vps-install.sh must render Caddyfile to a temp file and validate BEFORE overwriting /etc/caddy/Caddyfile');
-  const validateTmpIdx = script.indexOf('caddy validate --config "${TMP_CADDY}"');
+  const validateTmpIdx = script.indexOf('caddy validate --config "${TMP_CADDY}" --adapter caddyfile');
   const mvCaddyIdx = script.indexOf('mv "${TMP_CADDY}" /etc/caddy/Caddyfile');
   assert.ok(validateTmpIdx > 0 && mvCaddyIdx > validateTmpIdx, 'Must validate temp Caddyfile before moving into /etc/caddy/Caddyfile');
   assert.equal(script.includes('SITE_DOMAIN}" == "${HUB_DOMAIN}'), true, 'Must reject identical site and hub domains');

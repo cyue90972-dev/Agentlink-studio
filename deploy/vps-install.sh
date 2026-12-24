@@ -189,7 +189,7 @@ raw = raw.replace(/\{\$AGENTLINK_HUB_DOMAIN(?::[^}]+)?\}/g, () => hubDomain);
 fs.writeFileSync(dst, raw, "utf8");
 ' "${REPO_DIR}/deploy/Caddyfile.example" "${TMP_CADDY}" "${SITE_DOMAIN}" "${HUB_DOMAIN}"
 
-caddy validate --config "${TMP_CADDY}"
+caddy validate --config "${TMP_CADDY}" --adapter caddyfile
 if [[ -f /etc/caddy/Caddyfile ]]; then
   cp -a /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak.$(date +%Y%m%d%H%M%S)"
 fi
