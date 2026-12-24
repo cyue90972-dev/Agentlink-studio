@@ -169,10 +169,12 @@ function initWebsite() {
     showToast(next === 'dark' ? '已切换深色模式' : '已切换浅色画廊');
   });
 
-  // 4. Scroll filament + unified hero backdrop parallax + progressive reveals
+  // 4. Scroll filament + desktop-only hero parallax + rAF scroll throttle + off-screen SVG pause
   const filament = document.getElementById('scroll-filament');
   const heroBackdrop = document.querySelector('.hero-backdrop');
   const revealEls = [...document.querySelectorAll('.reveal-on-scroll')];
+  const isCoarseOrCompact = () => window.innerWidth <= 768
+    || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
 
   function checkReveals() {
     const vh = window.innerHeight || 900;
@@ -184,19 +186,44 @@ function initWebsite() {
       }
     }
   }
+  let scrollRafId = 0;
   function updateScrollEffects() {
+    scrollRafId = 0;
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     const progress = Math.max(0, Math.min(1, window.scrollY / maxScroll));
     if (filament) filament.style.transform = `scaleX(${progress})`;
     if (heroBackdrop && state.motion === 'full') {
-      const shift = Math.min(44, window.scrollY * 0.075);
-      heroBackdrop.style.transform = `translateY(${shift}px)`;
+      if (isCoarseOrCompact()) {
+        if (heroBackdrop.style.transform) heroBackdrop.style.transform = '';
+      } else {
+        const shift = Math.min(44, window.scrollY * 0.075);
+        heroBackdrop.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0)`;
+      }
     }
     checkReveals();
   }
-  window.addEventListener('scroll', updateScrollEffects, { passive: true });
+  function onScroll() {
+    if (!scrollRafId) scrollRafId = window.requestAnimationFrame(updateScrollEffects);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('hashchange', () => {
     revealEls.forEach((el) => { el.classList.remove('is-pending'); el.classList.add('is-visible'); });
+  });
+
+  // Pause off-screen SVG optical animations & background tabs to keep mobile 60-120fps
+  const opticalStages = [...document.querySelectorAll('[data-optical-stage]')];
+  if (typeof IntersectionObserver !== 'undefined' && opticalStages.length) {
+    const stageObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        entry.target.classList.toggle('is-inview', entry.isIntersecting);
+      }
+    }, { rootMargin: '120px 0px 120px 0px', threshold: 0.01 });
+    opticalStages.forEach((el) => stageObserver.observe(el));
+  } else {
+    opticalStages.forEach((el) => el.classList.add('is-inview'));
+  }
+  document.addEventListener('visibilitychange', () => {
+    document.documentElement.classList.toggle('is-tab-hidden', document.hidden);
   });
 
   if (state.motion === 'full' && typeof IntersectionObserver !== 'undefined') {

@@ -188,8 +188,8 @@ html[data-theme="dark"] .hero { background: #0c0e0e; }
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  contain: layout paint style;
   transition: transform 0.6s var(--ease-out);
-  will-change: transform;
 }
 .hero-art {
   width: 100%;
@@ -202,39 +202,55 @@ html[data-theme="dark"] .hero-art {
   filter: invert(0.92) hue-rotate(180deg) brightness(0.84) contrast(1.08);
 }
 
-/* Pixel-locked dual-layer SVG specular optical traces (Apple Silicon + Magic UI Animated Beam) */
+/* Pixel-locked zero-blur pure-vector SVG optical traces (silky 60-120fps on mobile) */
 .optical-svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  transform: scale(1.015);
+  transform: scale(1.015) translateZ(0);
 }
 .optical-banner .optical-svg,
 .horizon-stage .optical-svg {
-  transform: none;
+  transform: translateZ(0);
 }
 
-/* Layer 1: Delicate warm amber-gold fiber optical wake (period=140, dash=18 -> zero wrap) */
+/* Pause all optical SVG animations automatically when scrolled off-screen or tab hidden */
+[data-optical-stage]:not(.is-inview) .opt-wake,
+[data-optical-stage]:not(.is-inview) .opt-core,
+[data-optical-stage]:not(.is-inview) .prism-glint,
+[data-optical-stage]:not(.is-inview) .hub-core-bloom,
+[data-optical-stage]:not(.is-inview) .h-lane,
+[data-optical-stage]:not(.is-inview) .z-wake,
+[data-optical-stage]:not(.is-inview) .z-core,
+html.is-tab-hidden .opt-wake,
+html.is-tab-hidden .opt-core,
+html.is-tab-hidden .prism-glint,
+html.is-tab-hidden .hub-core-bloom,
+html.is-tab-hidden .h-lane,
+html.is-tab-hidden .z-wake,
+html.is-tab-hidden .z-core {
+  animation-play-state: paused !important;
+}
+
+/* Layer 1: Soft translucent warm-gold vector fiber halo (zero Gaussian blur!) */
 .opt-wake {
-  stroke: #e8c300;
-  stroke-width: 2.2;
+  stroke: #f2cf00;
+  stroke-width: 3.4;
   stroke-dasharray: 18 122;
   stroke-dashoffset: 18;
   opacity: 0;
   animation: wakeTrace 4.8s cubic-bezier(0.35, 0.05, 0.25, 1) infinite;
-  will-change: stroke-dashoffset, opacity;
 }
 /* Layer 2: Razor-sharp incandescent white-gold tip locked flush to wake leading edge (D_core = D_wake - 12) */
 .opt-core {
   stroke: #fffef5;
-  stroke-width: 1.3;
+  stroke-width: 1.45;
   stroke-dasharray: 6 134;
   stroke-dashoffset: 6;
   opacity: 0;
   animation: coreTrace 4.8s cubic-bezier(0.35, 0.05, 0.25, 1) infinite;
-  will-change: stroke-dashoffset, opacity;
 }
 
 .b-tl-1 { animation-delay: 0.2s; animation-duration: 5.2s; }
@@ -249,13 +265,13 @@ html[data-theme="dark"] .hero-art {
 .b-br-1 { animation-delay: 2.9s; animation-duration: 5.0s; }
 .b-br-2 { animation-delay: 1.55s; animation-duration: 4.5s; }
 .b-br-3 { animation-delay: 3.6s; animation-duration: 5.5s; }
-.opt-wake.b-tl-2, .opt-wake.b-bl-2, .opt-wake.b-tr-2, .opt-wake.b-br-2 { stroke-width: 2.7; }
-.opt-core.b-tl-2, .opt-core.b-bl-2, .opt-core.b-tr-2, .opt-core.b-br-2 { stroke-width: 1.6; }
+.opt-wake.b-tl-2, .opt-wake.b-bl-2, .opt-wake.b-tr-2, .opt-wake.b-br-2 { stroke-width: 4.1; }
+.opt-core.b-tl-2, .opt-core.b-bl-2, .opt-core.b-tr-2, .opt-core.b-br-2 { stroke-width: 1.75; }
 
 @keyframes wakeTrace {
   0%   { stroke-dashoffset: 18; opacity: 0; }
-  8%   { opacity: 0.46; }
-  76%  { opacity: 0.54; }
+  8%   { opacity: 0.36; }
+  76%  { opacity: 0.44; }
   92%  { stroke-dashoffset: -100; opacity: 0; }
   100% { stroke-dashoffset: -100; opacity: 0; }
 }
@@ -289,10 +305,9 @@ html[data-theme="dark"] .hero-art {
   100% { stroke-dashoffset: -112; opacity: 0; }
 }
 
-/* Subtle glass prism internal caustic refraction glints */
+/* Pure radial-gradient glass prism glints (zero Gaussian blur, zero blend overhead on mobile) */
 .prism-glint {
   opacity: 0;
-  mix-blend-mode: screen;
   animation: prismGlint 4.5s ease-in-out infinite;
 }
 .prism-glint.g1 { animation-delay: 1.15s; }
@@ -806,29 +821,28 @@ html[data-theme="dark"] .cnc-recess {
 
 /* ───────────── ACT 04 · MULTI-HARNESS SWITCHBOARD (EXACT CURVED SVG TRACES) ───────────── */
 .harness-stage-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(28px, 4.5vw, 56px); align-items: center; margin-top: 40px; }
-.optical-banner { position: relative; margin: 0; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--bg-elevated); box-shadow: var(--shadow-stage); }
+.optical-banner { position: relative; margin: 0; border-radius: 20px; overflow: hidden; contain: layout paint style; border: 1px solid var(--line); background: var(--bg-elevated); box-shadow: var(--shadow-stage); }
 .optical-banner img { width: 100%; height: auto; display: block; }
 
 .h-prism {
   opacity: 0;
-  mix-blend-mode: soft-light;
   transition: opacity 0.35s ease;
 }
-.h-prism.is-active { opacity: 0.52; }
+.h-prism.is-active { opacity: 0.55; }
 
 .h-lane {
   opacity: 0;
   transition: opacity 0.25s ease;
 }
 .h-lane.h-wake {
-  stroke: #e8c300;
-  stroke-width: 2.5;
+  stroke: #f2cf00;
+  stroke-width: 3.6;
   stroke-dasharray: 18 122;
   stroke-dashoffset: 18;
 }
 .h-lane.h-core {
   stroke: #fffef5;
-  stroke-width: 1.45;
+  stroke-width: 1.55;
   stroke-dasharray: 6 134;
   stroke-dashoffset: 6;
 }
@@ -863,11 +877,11 @@ html[data-theme="dark"] .banner-caption { background: rgba(14, 17, 16, 0.84); bo
 .harness-ledger em { font-style: normal; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 
 /* ───────────── ACT 05 · CROSS-REGION HORIZON (EXACT 3-TOWER SVG TRACES) ───────────── */
-.horizon-stage { position: relative; margin: 38px 0 0; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: var(--bg-elevated); box-shadow: var(--shadow-stage); }
+.horizon-stage { position: relative; margin: 38px 0 0; border-radius: 22px; overflow: hidden; contain: layout paint style; border: 1px solid var(--line); background: var(--bg-elevated); box-shadow: var(--shadow-stage); }
 .horizon-stage img { width: 100%; height: auto; display: block; }
 .z-wake {
-  stroke: #e8c300;
-  stroke-width: 2.3;
+  stroke: #f2cf00;
+  stroke-width: 3.4;
   stroke-dasharray: 18 122;
   stroke-dashoffset: 18;
   opacity: 0;
@@ -875,7 +889,7 @@ html[data-theme="dark"] .banner-caption { background: rgba(14, 17, 16, 0.84); bo
 }
 .z-core {
   stroke: #fffef5;
-  stroke-width: 1.35;
+  stroke-width: 1.5;
   stroke-dasharray: 6 134;
   stroke-dashoffset: 6;
   opacity: 0;
@@ -1009,10 +1023,20 @@ html[data-theme="dark"] .banner-caption { background: rgba(14, 17, 16, 0.84); bo
 
 @media (max-width: 768px) {
   .wrap { width: calc(100% - 28px); }
+  .site-header {
+    background: rgba(245, 244, 240, 0.94);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  html[data-theme="dark"] .site-header { background: rgba(12, 14, 14, 0.94); }
   .header-nav { display: none; }
   .header-download .dl-sep, .header-download .dl-en { display: none; }
   .hero { height: 640px; }
   .hero-overlay { padding-top: 56px; }
+  .hero-backdrop { transition: none; }
+  .optical-svg { shape-rendering: optimizeSpeed; }
+  /* On narrow phones, skip outer conduits mostly cropped outside cover viewport */
+  .b-tl-1, .b-tr-1, .b-bl-3, .b-br-3, .prism-glints { display: none; }
   .tray-surface { aspect-ratio: 1 / 1; }
   .cnc-frame { width: 238px; height: 238px; padding: 10px; }
   .cnc-iso-shadow { width: 248px; height: 248px; }

@@ -58,36 +58,22 @@
   </header>
 
   <main id="top">
-    <!-- ACT 01 · FULL-BLEED OPTICAL HERO WITH EXACT SVG HARDWARE LIGHT TRACES -->
-    <section class="hero" id="hero-stage">
+    <!-- ACT 01 · FULL-BLEED OPTICAL HERO WITH ZERO-FILTER GPU-FAST SVG LIGHT TRACES -->
+    <section class="hero is-inview" id="hero-stage" data-optical-stage>
       <div class="hero-backdrop" aria-hidden="true">
-        <img class="hero-art" src="assets/hero-optical-stage.jpg" alt="四路拉丝钛金属光轨与磨砂晶体棱镜汇聚于中央信号黄核心" loading="eager" />
-        <!-- Pixel-locked Apple Silicon / Magic UI dual-layer specular optical trace overlay (1344x756 matches hero-optical-stage.jpg 1:1) -->
+        <img class="hero-art" src="assets/hero-optical-stage.jpg" alt="四路拉丝钛金属光轨与磨砂晶体棱镜汇聚于中央信号黄核心" loading="eager" decoding="async" />
+        <!-- Pixel-locked zero-blur pure-vector specular trace overlay (1344x756 matches hero-optical-stage.jpg 1:1) -->
         <svg class="optical-svg" id="hero-beams-svg" viewBox="0 0 1344 756" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <!-- Soft warm optical wake bloom -->
-            <filter id="trace-bloom" x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="2.6" result="b1" />
-              <feMerge>
-                <feMergeNode in="b1" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <!-- Razor-crisp incandescent filament core -->
-            <filter id="core-crisp" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="0.9" result="c1" />
-              <feMerge>
-                <feMergeNode in="c1" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id="prism-caustic" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="9" />
-            </filter>
             <radialGradient id="hub-core-grad" cx="50%" cy="50%" r="55%">
               <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
-              <stop offset="46%" stop-color="#fff06a" stop-opacity="0.72" />
+              <stop offset="46%" stop-color="#fff06a" stop-opacity="0.68" />
               <stop offset="100%" stop-color="#f5e600" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="prism-caustic-grad" cx="50%" cy="50%" r="52%">
+              <stop offset="0%" stop-color="#fff4ad" stop-opacity="0.85" />
+              <stop offset="55%" stop-color="#ffea78" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#ffea78" stop-opacity="0" />
             </radialGradient>
             <!-- Exact pixel-traced geometry for all 12 bent titanium conduits -->
             <path id="hc-tl-1" pathLength="100" d="M 0 225 L 495 419 L 542 439 Q 589 456 592 490 Q 595 510 638 525" />
@@ -104,16 +90,16 @@
             <path id="hc-br-3" pathLength="100" d="M 940 756 L 886 728 L 804 686 Q 754 662 750 618 Q 744 592 704 574" />
           </defs>
 
-          <!-- Subtle internal sunlit refraction glints inside the 4 primary frosted crystal prisms -->
-          <g class="prism-glints" filter="url(#prism-caustic)">
-            <polygon class="prism-glint g1" points="366,424 412,404 514,454 470,480" fill="#ffef9a" />
-            <polygon class="prism-glint g2" points="830,454 932,404 978,424 874,480" fill="#ffef9a" />
-            <polygon class="prism-glint g3" points="346,642 454,590 518,622 402,682" fill="#ffef9a" />
-            <polygon class="prism-glint g4" points="826,622 890,590 998,642 942,682" fill="#ffef9a" />
+          <!-- Pure radial-gradient glass refraction glints (zero Gaussian blur pass) -->
+          <g class="prism-glints">
+            <polygon class="prism-glint g1" points="366,424 412,404 514,454 470,480" fill="url(#prism-caustic-grad)" />
+            <polygon class="prism-glint g2" points="830,454 932,404 978,424 874,480" fill="url(#prism-caustic-grad)" />
+            <polygon class="prism-glint g3" points="346,642 454,590 518,622 402,682" fill="url(#prism-caustic-grad)" />
+            <polygon class="prism-glint g4" points="826,622 890,590 998,642 942,682" fill="url(#prism-caustic-grad)" />
           </g>
 
-          <!-- Layer 1: Warm amber-gold fiber optical wake (clearly legible on sunlit alabaster & brushed titanium) -->
-          <g class="trace-wake-group" filter="url(#trace-bloom)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Layer 1: Warm amber-gold fiber optical wake (pure vector stroke, 60-120fps on mobile) -->
+          <g class="trace-wake-group" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <use href="#hc-tl-1" class="opt-wake b-tl-1" /><use href="#hc-tl-2" class="opt-wake b-tl-2" /><use href="#hc-tl-3" class="opt-wake b-tl-3" />
             <use href="#hc-bl-1" class="opt-wake b-bl-1" /><use href="#hc-bl-2" class="opt-wake b-bl-2" /><use href="#hc-bl-3" class="opt-wake b-bl-3" />
             <use href="#hc-tr-1" class="opt-wake b-tr-1" /><use href="#hc-tr-2" class="opt-wake b-tr-2" /><use href="#hc-tr-3" class="opt-wake b-tr-3" />
@@ -121,7 +107,7 @@
           </g>
 
           <!-- Layer 2: Razor-sharp incandescent white-gold specular leading tip -->
-          <g class="trace-core-group" filter="url(#core-crisp)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <g class="trace-core-group" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <use href="#hc-tl-1" class="opt-core b-tl-1" /><use href="#hc-tl-2" class="opt-core b-tl-2" /><use href="#hc-tl-3" class="opt-core b-tl-3" />
             <use href="#hc-bl-1" class="opt-core b-bl-1" /><use href="#hc-bl-2" class="opt-core b-bl-2" /><use href="#hc-bl-3" class="opt-core b-bl-3" />
             <use href="#hc-tr-1" class="opt-core b-tr-1" /><use href="#hc-tr-2" class="opt-core b-tr-2" /><use href="#hc-tr-3" class="opt-core b-tr-3" />
@@ -274,40 +260,38 @@
         </div>
 
         <div class="harness-stage-grid reveal-on-scroll">
-          <figure class="optical-banner" id="harness-banner" data-active-lane="2">
-            <img src="assets/harness-optical-router.jpg" alt="五枚并列磨砂晶体中继棱镜与钛金属总线" loading="eager" />
+          <figure class="optical-banner" id="harness-banner" data-active-lane="2" data-optical-stage>
+            <img src="assets/harness-optical-router.jpg" alt="五枚并列磨砂晶体中继棱镜与钛金属总线" loading="eager" decoding="async" />
             <svg class="optical-svg" id="harness-beams-svg" viewBox="0 0 1344 756" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
               <defs>
-                <filter id="h-bloom" x="-25%" y="-25%" width="150%" height="150%">
-                  <feGaussianBlur stdDeviation="2.6" result="b1" />
-                  <feMerge><feMergeNode in="b1" /><feMergeNode in="SourceGraphic" /></feMerge>
-                </filter>
-                <filter id="h-prism-blur" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="8" />
-                </filter>
+                <radialGradient id="h-prism-grad" cx="50%" cy="50%" r="58%">
+                  <stop offset="0%" stop-color="#ffea66" stop-opacity="0.82" />
+                  <stop offset="68%" stop-color="#ffe454" stop-opacity="0.38" />
+                  <stop offset="100%" stop-color="#ffe454" stop-opacity="0" />
+                </radialGradient>
                 <path id="hl-0" pathLength="100" d="M 25 0 L 664 232 L 878 312 C 975 344 1005 372 1012 456 C 1018 512 1044 532 1084 548 L 1344 654" />
                 <path id="hl-1" pathLength="100" d="M 0 54 L 602 276 L 816 360 C 925 404 956 446 984 494 C 1004 522 1034 536 1080 554 L 1344 658" />
                 <path id="hl-2" pathLength="100" d="M 0 118 L 538 326 L 756 412 L 1076 558 L 1344 664" />
                 <path id="hl-3" pathLength="100" d="M 0 184 L 472 378 L 692 466 C 800 516 882 524 960 526 C 1012 528 1044 544 1076 562 L 1344 668" />
                 <path id="hl-4" pathLength="100" d="M 0 256 L 402 432 L 626 526 C 738 584 824 584 912 554 C 980 532 1022 544 1072 566 L 1344 672" />
               </defs>
-              <!-- Per-prism internal refraction glow matching the 5 frosted glass relay blocks -->
-              <g filter="url(#h-prism-blur)">
-                <polygon class="h-prism" data-lane="0" points="698,200 896,286 854,344 658,256" fill="#ffea66" />
-                <polygon class="h-prism" data-lane="1" points="636,246 836,336 794,395 594,304" fill="#ffea66" />
-                <polygon class="h-prism is-active" data-lane="2" points="570,294 774,386 730,448 528,354" fill="#ffea66" />
-                <polygon class="h-prism" data-lane="3" points="504,346 710,442 666,504 460,408" fill="#ffea66" />
-                <polygon class="h-prism" data-lane="4" points="434,400 642,498 596,562 390,464" fill="#ffea66" />
+              <!-- Per-prism internal refraction glow matching the 5 frosted glass relay blocks (zero blur filter) -->
+              <g>
+                <polygon class="h-prism" data-lane="0" points="698,200 896,286 854,344 658,256" fill="url(#h-prism-grad)" />
+                <polygon class="h-prism" data-lane="1" points="636,246 836,336 794,395 594,304" fill="url(#h-prism-grad)" />
+                <polygon class="h-prism is-active" data-lane="2" points="570,294 774,386 730,448 528,354" fill="url(#h-prism-grad)" />
+                <polygon class="h-prism" data-lane="3" points="504,346 710,442 666,504 460,408" fill="url(#h-prism-grad)" />
+                <polygon class="h-prism" data-lane="4" points="434,400 642,498 596,562 390,464" fill="url(#h-prism-grad)" />
               </g>
-              <!-- Dual-layer optical traces along the 5 curved S-pipes -->
-              <g filter="url(#h-bloom)" fill="none" stroke-linecap="round">
+              <!-- Dual-layer pure-vector optical traces along the 5 curved S-pipes -->
+              <g fill="none" stroke-linecap="round">
                 <use href="#hl-0" class="h-lane h-wake" data-lane="0" />
                 <use href="#hl-1" class="h-lane h-wake" data-lane="1" />
                 <use href="#hl-2" class="h-lane h-wake is-active" data-lane="2" />
                 <use href="#hl-3" class="h-lane h-wake" data-lane="3" />
                 <use href="#hl-4" class="h-lane h-wake" data-lane="4" />
               </g>
-              <g filter="url(#core-crisp)" fill="none" stroke-linecap="round">
+              <g fill="none" stroke-linecap="round">
                 <use href="#hl-0" class="h-lane h-core" data-lane="0" />
                 <use href="#hl-1" class="h-lane h-core" data-lane="1" />
                 <use href="#hl-2" class="h-lane h-core is-active" data-lane="2" />
@@ -358,17 +342,13 @@
           </p>
         </div>
 
-        <figure class="horizon-stage reveal-on-scroll" id="horizon-stage">
-          <img src="assets/global-optical-horizon.jpg" alt="三座阶梯状钛金属中继塔通过拉丝光轨汇聚至中央信号黄核心" loading="eager" />
+        <figure class="horizon-stage reveal-on-scroll" id="horizon-stage" data-optical-stage>
+          <img src="assets/global-optical-horizon.jpg" alt="三座阶梯状钛金属中继塔通过拉丝光轨汇聚至中央信号黄核心" loading="eager" decoding="async" />
           <svg class="optical-svg" id="horizon-beams-svg" viewBox="0 0 1344 756" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <defs>
-              <filter id="z-bloom" x="-25%" y="-25%" width="150%" height="150%">
-                <feGaussianBlur stdDeviation="2.4" result="b1" />
-                <feMerge><feMergeNode in="b1" /><feMergeNode in="SourceGraphic" /></feMerge>
-              </filter>
               <radialGradient id="z-hub-core-grad" cx="50%" cy="50%" r="55%">
                 <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
-                <stop offset="48%" stop-color="#fff06a" stop-opacity="0.7" />
+                <stop offset="48%" stop-color="#fff06a" stop-opacity="0.68" />
                 <stop offset="100%" stop-color="#f5e600" stop-opacity="0" />
               </radialGradient>
               <!-- Exact pixel-traced 7 conduits from all 3 regional relay towers into the central Hub -->
@@ -380,12 +360,12 @@
               <path id="zc-6" pathLength="100" d="M 1160 314 L 1120 376 L 980 434 L 846 492 L 718 538" />
               <path id="zc-7" pathLength="100" d="M 1238 362 C 1278 378 1272 394 1230 414 L 952 518 Q 918 526 860 525 L 792 525 Q 758 526 728 540" />
             </defs>
-            <g filter="url(#z-bloom)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
               <use href="#zc-1" class="z-wake z1" /><use href="#zc-2" class="z-wake z2" /><use href="#zc-3" class="z-wake z3" />
               <use href="#zc-4" class="z-wake z4" />
               <use href="#zc-5" class="z-wake z5" /><use href="#zc-6" class="z-wake z6" /><use href="#zc-7" class="z-wake z7" />
             </g>
-            <g filter="url(#core-crisp)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
               <use href="#zc-1" class="z-core z1" /><use href="#zc-2" class="z-core z2" /><use href="#zc-3" class="z-core z3" />
               <use href="#zc-4" class="z-core z4" />
               <use href="#zc-5" class="z-core z5" /><use href="#zc-6" class="z-core z6" /><use href="#zc-7" class="z-core z7" />

@@ -75,6 +75,8 @@ test('website/index.html is self-contained, zero-CDN, bilingual, without jarring
     assert.equal(html.includes(`id="${requiredId}"`), true, `index.html must include #${requiredId}`);
   }
   assert.equal(html.includes('id="hero-pulse-canvas"'), false, 'Old fuzzy canvas pulse overlay must stay removed');
+  assert.equal(html.includes('<feGaussianBlur'), false, 'Animated SVG optical traces must not use feGaussianBlur (causes severe mobile FPS drop)');
+  assert.equal(html.includes('data-optical-stage'), true, 'Optical SVG stages must support off-screen IntersectionObserver pausing');
   assert.equal(html.includes('class="slab-billet"'), true, '3D seamless extruded CNC slab billet must exist');
   assert.equal(html.includes('role="tabpanel"'), true);
   assert.equal(html.includes('assets/hero-optical-stage.jpg'), true);
@@ -123,6 +125,7 @@ test('website/styles.css meets WCAG AA contrast, dual themes, sticky anchor offs
   assert.equal(css.includes('prefers-reduced-motion'), true);
   assert.equal(css.includes('html[data-motion="reduce"]'), true);
   assert.equal(css.includes('rotateX(54deg) rotateZ(-45deg)'), true, '3D isometric CNC tray perspective must be active');
+  assert.equal(css.includes('animation-play-state: paused'), true, 'Off-screen optical animations must pause automatically');
   assert.equal(/\.band\[id\][^{]*\{[^}]*scroll-margin-top:/s.test(css), true);
   assert.equal(/@media\s*\(max-width:\s*768px\)/.test(css), true);
 
