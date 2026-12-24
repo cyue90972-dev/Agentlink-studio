@@ -143,8 +143,13 @@ function newPackageState() {
 }
 
 export class Hub {
-  constructor({ dataDir }) {
+  constructor({ dataDir, quotas = {} }) {
     this.dataDir = path.resolve(dataDir);
+    this.quotas = {
+      maxProjectsPerUser: Number(quotas.maxProjectsPerUser ?? 0) || 0,
+      maxTotalProjects: Number(quotas.maxTotalProjects ?? 0) || 0,
+      maxTotalUsers: Number(quotas.maxTotalUsers ?? 0) || 0,
+    };
     fs.mkdirSync(this.dataDir, { recursive: true });
     this.stateFile = path.join(this.dataDir, 'state.json');
     const tryLoad = (file) => {
@@ -186,6 +191,13 @@ export class Hub {
 
   createUser(rawName) {
     const name = cleanName(rawName, 'name');
+    const userCount = Object.keys(this.state.users).length;
+    if (this.quotas.maxTotalUsers > 0 && userCount >= this.quotas.maxTotalUsers) {
+      throw new HubError(403, 'HUB_USER_LIMIT_REACHED', `This Hub has reached its maximum account capacity (${this.quotas.maxTotalUsers} accounts).`, {
+        limit: this.quotas.maxTotalUsers,
+        count: userCount,
+      });
+    }
     const userId = randomId('u', 5);
     const user = { id: userId, name, createdAt: nowIso() };
     const session = this._issueSession(user);
@@ -637,10 +649,32 @@ export class Hub {
     return { files: all.slice(0, limit), total: all.length, truncated: all.length > limit, head: project.integrationHead };
   }
 
+  ownedProjectCount(userId) {
+    let count = 0;
+    for (const project of Object.values(this.state.projects)) {
+      if (project.members.some((m) => m.userId === userId && m.role === 'owner')) count += 1;
+    }
+    return count;
+  }
+
   // ---------- project creation, upload activation, invitations ----------
 
   createProject(userId, { name, description = '', baseBranch = 'main', defaultTtlSeconds = 1800, checkTimeoutSeconds = 300, maxOnlineWorkers = MAX_ONLINE_WORKERS }) {
     this.requireUser(userId);
+    const totalProjects = Object.keys(this.state.projects).length;
+    if (this.quotas.maxTotalProjects > 0 && totalProjects >= this.quotas.maxTotalProjects) {
+      throw new HubError(403, 'HUB_PROJECT_LIMIT_REACHED', `This Hub has reached its server project capacity (${this.quotas.maxTotalProjects} projects).`, {
+        limit: this.quotas.maxTotalProjects,
+        count: totalProjects,
+      });
+    }
+    const ownedProjects = this.ownedProjectCount(userId);
+    if (this.quotas.maxProjectsPerUser > 0 && ownedProjects >= this.quotas.maxProjectsPerUser) {
+      throw new HubError(403, 'USER_PROJECT_LIMIT_REACHED', `Each account can own at most ${this.quotas.maxProjectsPerUser} projects on this Hub (you can still join others via invite codes).`, {
+        limit: this.quotas.maxProjectsPerUser,
+        count: ownedProjects,
+      });
+    }
     const projectName = cleanName(name, 'project name', 80);
     if (typeof description !== 'string' || description.length > 1000) throw new HubError(400, 'INVALID_DESCRIPTION', 'description must be a string of at most 1000 characters.');
     if (![defaultTtlSeconds, checkTimeoutSeconds].every((n) => Number.isFinite(n) && n > 0)) {

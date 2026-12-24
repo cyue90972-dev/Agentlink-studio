@@ -10,9 +10,10 @@ import { spawnCapture } from '../src/spawn-capture.mjs';
 import { PROTOCOL_VERSION, PROTOCOL_HEADER } from '../src/protocol.mjs';
 import { createAuditLog } from './audit-log.mjs';
 import { consumeRateLimit, createLoginFailureGuard } from './rate-limit.mjs';
+import { probeServerHardware, resolveAutoQuotas, checkFreeDiskSpace } from './quotas.mjs';
 
 const MAX_JSON_BODY = 2 * 1024 * 1024;
-const MAX_GIT_BODY = 200 * 1024 * 1024;
+const DEFAULT_MAX_GIT_BODY = 200 * 1024 * 1024;
 
 function securityHeaders() {
   return {
@@ -41,12 +42,17 @@ function sendText(res, status, text, extra = {}) {
 }
 
 async function readBuffer(req, limit) {
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > limit) {
+    req.resume();
+    throw new HubError(413, 'BODY_TOO_LARGE', `Request body exceeds the server limit (${Math.round(limit / (1024 * 1024))} MB).`);
+  }
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
     if (size > limit) {
-      throw new HubError(413, 'BODY_TOO_LARGE', 'Request body is too large.');
+      throw new HubError(413, 'BODY_TOO_LARGE', `Request body exceeds the server limit (${Math.round(limit / (1024 * 1024))} MB).`);
     }
     chunks.push(chunk);
   }
@@ -86,7 +92,7 @@ function errorEnvelope(error) {
 }
 
 /** Serve Git smart HTTP for /git/<projectId>.git/... with member-token auth, RBAC, and per-member push namespaces. */
-async function handleGitHttp(req, res, url, hub, { rateBuckets, clientAddress, apiLimit, userLimit } = {}) {
+async function handleGitHttp(req, res, url, hub, { rateBuckets, clientAddress, apiLimit, userLimit, maxGitBodyBytes = DEFAULT_MAX_GIT_BODY, checkDisk } = {}) {
   if (req.method !== 'GET' && req.method !== 'POST') {
     return sendText(res, 405, 'Method not allowed.', { allow: 'GET, POST' });
   }
@@ -137,7 +143,20 @@ async function handleGitHttp(req, res, url, hub, { rateBuckets, clientAddress, a
   }
 
   let body = Buffer.alloc(0);
-  if (req.method === 'POST') body = await readBuffer(req, MAX_GIT_BODY);
+  if (req.method === 'POST') {
+    if (isReceive && checkDisk) {
+      const disk = checkDisk();
+      if (!disk.ok) {
+        return sendText(res, 507, `AgentLink Hub: server disk space is low (${disk.freeMb} MB free, minimum ${disk.minFreeDiskMb} MB required). Push rejected to protect the server.`);
+      }
+    }
+    try {
+      body = await readBuffer(req, maxGitBodyBytes);
+    } catch (error) {
+      if (error instanceof HubError) return sendText(res, error.status, error.message);
+      throw error;
+    }
+  }
   const subpath = match[3] ?? '/';
   const env = { ...process.env };
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE']) delete env[key];
@@ -197,12 +216,39 @@ async function handleGitHttp(req, res, url, hub, { rateBuckets, clientAddress, a
  * @param {{dataDir: string, host?: string, port?: number, quiet?: boolean, registerLimitPerMinute?: number, apiLimitPerMinute?: number, userLimitPerMinute?: number, authAttemptLimitPerMinute?: number, trustProxy?: boolean, allowOpenRegistration?: boolean, loginFailureLimit?: number, loginLockSeconds?: number, loginWindowSeconds?: number}} options
  */
 export async function createHubServer(options) {
-  const { dataDir, host = '127.0.0.1', port = 8787, quiet = true, registerLimitPerMinute, apiLimitPerMinute, userLimitPerMinute, authAttemptLimitPerMinute, trustProxy = process.env.AGENTLINK_HUB_TRUST_PROXY === '1', allowOpenRegistration = process.env.AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION === '1', loginFailureLimit, loginLockSeconds, loginWindowSeconds } = options;
+  const {
+    dataDir, host = '127.0.0.1', port = 8787, quiet = true,
+    registerLimitPerMinute, registerLimitPerDay, projectCreateLimitPerHour,
+    maxProjectsPerUser, maxTotalProjects, maxTotalUsers, maxGitBodyMb, minFreeDiskMb,
+    apiLimitPerMinute, userLimitPerMinute, authAttemptLimitPerMinute,
+    trustProxy = process.env.AGENTLINK_HUB_TRUST_PROXY === '1',
+    allowOpenRegistration = process.env.AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION === '1',
+    loginFailureLimit, loginLockSeconds, loginWindowSeconds,
+    statfsImpl,
+  } = options;
   if (!dataDir) throw new Error('createHubServer needs dataDir.');
-  const hub = new Hub({ dataDir });
+  const hardware = probeServerHardware(dataDir, { statfsImpl });
+  const quotas = resolveAutoQuotas({
+    ...hardware,
+    env: process.env,
+    overrides: {
+      maxProjectsPerUser,
+      maxTotalProjects,
+      maxTotalUsers,
+      maxGitBodyMb,
+      minFreeDiskMb,
+      registerLimitPerMinute,
+      registerLimitPerDay,
+      projectCreateLimitPerHour,
+    },
+  });
+  const hub = new Hub({ dataDir, quotas });
   const auditLog = createAuditLog(dataDir);
-  const registerLimitNumber = Number(registerLimitPerMinute ?? process.env.AGENTLINK_HUB_REGISTER_RATE_LIMIT ?? 60);
-  const registerLimit = Number.isFinite(registerLimitNumber) && registerLimitNumber > 0 ? Math.floor(registerLimitNumber) : 60;
+  const registerLimit = quotas.registerLimitPerMinute;
+  const registerDailyLimit = quotas.registerLimitPerDay;
+  const projectCreateHourlyLimit = quotas.projectCreateLimitPerHour;
+  const maxGitBodyBytes = quotas.maxGitBodyMb * 1024 * 1024;
+  const checkDisk = () => checkFreeDiskSpace(dataDir, quotas.minFreeDiskMb, statfsImpl);
   const apiLimitNumber = Number(apiLimitPerMinute ?? process.env.AGENTLINK_HUB_API_RATE_LIMIT ?? 600);
   const apiLimit = Number.isFinite(apiLimitNumber) && apiLimitNumber > 0 ? Math.floor(apiLimitNumber) : 600;
   const authAttemptLimitNumber = Number(authAttemptLimitPerMinute ?? process.env.AGENTLINK_HUB_AUTH_RATE_LIMIT ?? 20);
@@ -237,13 +283,38 @@ export async function createHubServer(options) {
   }
 
   const routes = [
-    ['GET', /^\/api\/health$/, false, async () => ({ ok: true, service: 'agentlink-hub', version: '0.2.15', protocolVersion: PROTOCOL_VERSION, time: new Date().toISOString() })],
+    ['GET', /^\/api\/health$/, false, async () => ({
+      ok: true,
+      service: 'agentlink-hub',
+      version: '0.2.15',
+      protocolVersion: PROTOCOL_VERSION,
+      registrationMode: allowOpenRegistration ? 'open' : 'invite-only',
+      tier: quotas.tier,
+      limits: {
+        maxProjectsPerUser: quotas.maxProjectsPerUser,
+        maxTotalProjects: quotas.maxTotalProjects,
+        maxTotalUsers: quotas.maxTotalUsers,
+        maxGitBodyMb: quotas.maxGitBodyMb,
+      },
+      time: new Date().toISOString(),
+    })],
     ['POST', /^\/api\/users\/register$/, false, async ({ req, res, body }) => {
-      const rate = consumeRateLimit(rateBuckets, `register:${clientAddress(req)}`, registerLimit, 60_000);
-      if (!rate.allowed) {
-        res.setHeader('retry-after', String(rate.retryAfterSeconds));
-        sendJson(res, 429, { ok: false, error: { code: 'RATE_LIMITED', message: 'Too many new registrations from this address. Retry later.' } });
-        return undefined;
+      const addr = clientAddress(req);
+      if (registerLimit > 0) {
+        const rate = consumeRateLimit(rateBuckets, `register:${addr}`, registerLimit, 60_000);
+        if (!rate.allowed) {
+          res.setHeader('retry-after', String(rate.retryAfterSeconds));
+          sendJson(res, 429, { ok: false, error: { code: 'RATE_LIMITED', message: 'Too many new registrations from this address. Retry later.' } });
+          return undefined;
+        }
+      }
+      if (registerDailyLimit > 0) {
+        const daily = consumeRateLimit(rateBuckets, `register-day:${addr}`, registerDailyLimit, 24 * 3600_000);
+        if (!daily.allowed) {
+          res.setHeader('retry-after', String(daily.retryAfterSeconds));
+          sendJson(res, 429, { ok: false, error: { code: 'RATE_LIMITED', message: 'Daily registration limit reached for this address. Retry tomorrow.' } });
+          return undefined;
+        }
       }
       const inviteCode = typeof body.inviteCode === 'string' ? body.inviteCode.trim() : '';
       if (!allowOpenRegistration && Object.keys(hub.state.users).length > 0) {
@@ -282,11 +353,47 @@ export async function createHubServer(options) {
       if (!limitAuthAttempt(req, res, 'recovery')) return undefined;
       return { ok: true, ...hub.recoverWithPassword(body.name, body.recoveryCode, body.newPassword) };
     }],
-    ['GET', /^\/api\/me$/, true, async ({ user }) => ({ ok: true, user: hub.publicUser(user) })],
+    ['GET', /^\/api\/me$/, true, async ({ user }) => ({
+      ok: true,
+      user: hub.publicUser(user),
+      quotas: {
+        tier: quotas.tier,
+        ownedProjects: hub.ownedProjectCount(user.id),
+        maxProjectsPerUser: quotas.maxProjectsPerUser,
+        totalProjects: Object.keys(hub.state.projects).length,
+        maxTotalProjects: quotas.maxTotalProjects,
+        maxGitBodyMb: quotas.maxGitBodyMb,
+      },
+    })],
     ['PATCH', /^\/api\/me$/, true, async ({ user, body }) => ({ ok: true, user: hub.renameUser(user.id, body.name) })],
 
     ['GET', /^\/api\/projects$/, true, async ({ user }) => ({ ok: true, projects: hub.listProjectsForUser(user.id) })],
-    ['POST', /^\/api\/projects$/, true, async ({ user, body }) => {
+    ['POST', /^\/api\/projects$/, true, async ({ res, user, body }) => {
+      const disk = checkDisk();
+      if (!disk.ok) {
+        return sendJson(res, 507, {
+          ok: false,
+          error: {
+            code: 'DISK_SPACE_LOW',
+            message: `Server disk space is below the safety floor (${disk.freeMb} MB free, minimum ${disk.minFreeDiskMb} MB required).`,
+            details: { freeMb: disk.freeMb, minFreeDiskMb: disk.minFreeDiskMb },
+          },
+        });
+      }
+      if (projectCreateHourlyLimit > 0) {
+        const rate = consumeRateLimit(rateBuckets, `project-create-hour:${user.id}`, projectCreateHourlyLimit, 3600_000);
+        if (!rate.allowed) {
+          res.setHeader('retry-after', String(rate.retryAfterSeconds));
+          return sendJson(res, 429, {
+            ok: false,
+            error: {
+              code: 'RATE_LIMITED',
+              message: `Too many projects created recently. Retry after ${rate.retryAfterSeconds} seconds.`,
+              details: { retryAfterSeconds: rate.retryAfterSeconds, limitPerHour: projectCreateHourlyLimit },
+            },
+          });
+        }
+      }
       const view = hub.createProject(user.id, body);
       return { ok: true, ...view };
     }],
@@ -360,7 +467,7 @@ export async function createHubServer(options) {
     });
     try {
       if (url.pathname.startsWith('/git/') || url.pathname.startsWith('/push/')) {
-        await handleGitHttp(req, res, url, hub, { rateBuckets, clientAddress, apiLimit, userLimit });
+        await handleGitHttp(req, res, url, hub, { rateBuckets, clientAddress, apiLimit, userLimit, maxGitBodyBytes, checkDisk });
         return;
       }
       if (!url.pathname.startsWith('/api/')) return sendText(res, 404, 'Not found.');
@@ -438,7 +545,7 @@ export async function createHubServer(options) {
   const url = `http://${displayHost}:${actualPort}`;
 
   return {
-    server, hub, port: actualPort, host, url,
+    server, hub, port: actualPort, host, url, quotas,
     async close() {
       await new Promise((resolve) => server.close(() => resolve()));
       hub.save();
@@ -472,8 +579,10 @@ if (isMain()) {
   const port = Number(option('port', process.env.AGENTLINK_HUB_PORT || 8787));
   const quiet = args.includes('--quiet');
   const hubServer = await createHubServer({ dataDir, host, port, quiet });
+  const q = hubServer.quotas;
   console.log(`AgentLink Hub listening: ${hubServer.url}`);
   console.log(`Data directory: ${dataDir}`);
+  console.log(`Auto-quotas [${q.tier}] (${q.totalDiskGiB} GiB disk, ${q.totalMemoryGiB} GiB RAM): registration=${process.env.AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION === '1' ? 'open' : 'invite-only'}, projects/user=${q.maxProjectsPerUser}, totalProjects=${q.maxTotalProjects}, totalUsers=${q.maxTotalUsers}, maxGitBody=${q.maxGitBodyMb}MB, minFreeDisk=${q.minFreeDiskMb}MB`);
   if (host === '0.0.0.0' || host === '::') {
     for (const address of lanAddresses()) console.log(`LAN: http://${address}:${hubServer.port}`);
   }

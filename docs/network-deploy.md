@@ -81,9 +81,17 @@ curl -s http://127.0.0.1:8787/api/health
 关键环境变量：
 
 - `AGENTLINK_HUB_TRUST_PROXY=1`：让 Hub 信任 Caddy 传来的 `X-Forwarded-For` 第一跳用于**每 IP 限流**（0.2.8 已在 server 中实现并测试；不开启时所有人都会共用 127.0.0.1 的桶，直接用 `127.0.0.1:8787` 暴露时也不能开启——客户端可伪造头）。
+- `AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION=1`：开启自由注册并启用硬件自动配额与防刷保护（生产模板默认开启；如需切回仅邀请制，设 `0` 或在 `vps-install.sh` 传 `--invite-only`）。
+- **硬件自动配额（`hub/quotas.mjs`）**：启动时自动读取服务器磁盘与内存分档（`small` < 30GB / `standard` 2C2G 40GB / `large` ≥ 60GB & 4GB RAM），无需手填即可自动设置：
+  - `AGENTLINK_HUB_MAX_PROJECTS_PER_USER`（单用户可拥有项目数，自动 2 / 3 / 5；不影响通过邀请码加入别人项目）
+  - `AGENTLINK_HUB_MAX_TOTAL_PROJECTS`（全服总项目上限，自动 20 / 40 / 80）
+  - `AGENTLINK_HUB_MAX_TOTAL_USERS`（全服总账号上限，自动 200 / 300 / 500）
+  - `AGENTLINK_HUB_MAX_GIT_BODY_MB`（单次 Git 推送体积上限，自动 30 / 50 / 80 MB）
+  - `AGENTLINK_HUB_MIN_FREE_DISK_MB`（实时剩余磁盘硬兜底，自动 2048 / 3072 / 5120 MB，低于阈值返回 `507 DISK_SPACE_LOW`）
+  - `AGENTLINK_HUB_REGISTER_RATE_LIMIT` / `AGENTLINK_HUB_REGISTER_DAILY_LIMIT`（每 IP 每分钟 / 每日注册限流，自动 6/15、10/25、15/40）
+  - `AGENTLINK_HUB_PROJECT_CREATE_HOURLY_LIMIT`（每账号每小时建项目防刷上限，自动 3 / 5 / 8）
 - `AGENTLINK_HUB_API_RATE_LIMIT=600`：全局每 IP 每分钟 API 请求上限（默认 600）。
 - `AGENTLINK_HUB_AUTH_RATE_LIMIT=20`：登录/恢复尝试每 IP 每分钟上限（默认 20）。
-- `AGENTLINK_HUB_REGISTER_RATE_LIMIT=60`：新账号注册每 IP 每分钟上限（默认 60）。
 
 ## 4. 部署 Caddy（自动 HTTPS）
 

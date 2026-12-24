@@ -4,8 +4,8 @@
 #   - Low-privilege `agentlink` system user + data/site/updates/backup directories
 #   - Safe first-owner initialization BEFORE exposing Caddy (eliminates empty-Hub takeover)
 #   - Standalone official website in /var/www/agentlink-site
-#   - Loopback systemd service (agentlink-hub.service) with AGENTLINK_HUB_TRUST_PROXY=1
-#   - Daily 04:00 consistent backup timer (stops Hub ~2s, runs hub-backup.mjs, keeps 14 days)
+#   - Loopback systemd service (agentlink-hub.service) with AGENTLINK_HUB_TRUST_PROXY=1 & hardware auto-quotas
+#   - Daily 04:00 consistent backup timer (stops Hub ~2s, runs hub-backup.mjs, auto-sized 5–7d retention)
 #   - Dual-site Caddyfile (auto HTTPS for site + /updates/ + Hub reverse proxy)
 #
 # Usage:
@@ -14,6 +14,7 @@
 #     --hub-domain hub.yourdomain.com \
 #     [--repo-dir /opt/agentlink] \
 #     [--owner-name Admin] \
+#     [--invite-only] \
 #     [--skip-caddy-reload]
 
 set -euo pipefail
@@ -22,6 +23,7 @@ SITE_DOMAIN=""
 HUB_DOMAIN=""
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OWNER_NAME="Admin"
+INVITE_ONLY=0
 SKIP_CADDY_RELOAD=0
 
 while [[ $# -gt 0 ]]; do
@@ -30,6 +32,7 @@ while [[ $# -gt 0 ]]; do
     --hub-domain) HUB_DOMAIN="${2:-}"; shift 2 ;;
     --repo-dir) REPO_DIR="${2:-}"; shift 2 ;;
     --owner-name) OWNER_NAME="${2:-}"; shift 2 ;;
+    --invite-only) INVITE_ONLY=1; shift ;;
     --skip-caddy-reload) SKIP_CADDY_RELOAD=1; shift ;;
     -h|--help)
       sed -n '2,18p' "$0"
@@ -121,19 +124,34 @@ cp -a "${REPO_DIR}/website/." /var/www/agentlink-site/
 chmod -R a+rX /var/www/agentlink-site
 
 echo "[4/7] Installing hardened systemd unit (agentlink-hub.service)..."
+ALLOW_OPEN_REG="1"
+if [[ "${INVITE_ONLY}" -eq 1 ]]; then
+  ALLOW_OPEN_REG="0"
+fi
 "${NODE_BIN}" -e '
 const fs = require("node:fs");
-const [tpl, dst, repoDir, nodeBin] = process.argv.slice(1);
+const [tpl, dst, repoDir, nodeBin, openReg] = process.argv.slice(1);
 let raw = fs.readFileSync(tpl, "utf8");
 raw = raw.replace("WorkingDirectory=/opt/agentlink", `WorkingDirectory=${repoDir}`);
 raw = raw.replace("ExecStart=/usr/bin/node", `ExecStart=${nodeBin}`);
+raw = raw.replace("Environment=AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION=1", `Environment=AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION=${openReg}`);
 fs.writeFileSync(dst, raw, "utf8");
-' "${REPO_DIR}/deploy/agentlink-hub.service.example" /etc/systemd/system/agentlink-hub.service "${REPO_DIR}" "${NODE_BIN}"
+' "${REPO_DIR}/deploy/agentlink-hub.service.example" /etc/systemd/system/agentlink-hub.service "${REPO_DIR}" "${NODE_BIN}" "${ALLOW_OPEN_REG}"
 
-echo "[5/7] Installing daily 04:00 consistent backup service & timer (14-day retention)..."
+BACKUP_DAYS="$("${NODE_BIN}" --input-type=module -e '
+import { pathToFileURL } from "node:url";
+const { probeServerHardware, resolveAutoQuotas } = await import(pathToFileURL(process.argv[1]).href);
+const q = resolveAutoQuotas({ ...probeServerHardware("/var/lib/agentlink-hub") });
+console.log(q.backupRetentionDays || 7);
+' "${REPO_DIR}/hub/quotas.mjs")"
+if [[ ! "${BACKUP_DAYS}" =~ ^[0-9]+$ || "${BACKUP_DAYS}" -lt 1 ]]; then
+  BACKUP_DAYS=7
+fi
+
+echo "[5/7] Installing daily 04:00 consistent backup service & timer (${BACKUP_DAYS}-day auto retention)..."
 "${NODE_BIN}" -e '
 const fs = require("node:fs");
-const [dst, repoDir, nodeBin] = process.argv.slice(1);
+const [dst, repoDir, nodeBin, backupDays] = process.argv.slice(1);
 const q = (s) => `"${s.replace(/(["\\$`])/g, "\\$1")}"`;
 const script = [
   "#!/usr/bin/env bash",
@@ -143,11 +161,11 @@ const script = [
   `sudo -u agentlink ${q(nodeBin)} ${q(repoDir + "/scripts/hub-backup.mjs")} backup \\`,
   "  --data /var/lib/agentlink-hub \\",
   "  --out /var/backups/agentlink-hub",
-  "find /var/backups/agentlink-hub -maxdepth 1 -mindepth 1 -type d -name '\''agentlink-hub-*'\'' -mtime +14 -exec rm -rf {} +",
+  `find /var/backups/agentlink-hub -maxdepth 1 -mindepth 1 -type d -name '\''agentlink-hub-*'\'' -mtime +${backupDays} -exec rm -rf {} +`,
   "",
 ].join("\n");
 fs.writeFileSync(dst, script, { encoding: "utf8", mode: 0o755 });
-' /usr/local/sbin/agentlink-hub-backup.sh "${REPO_DIR}" "${NODE_BIN}"
+' /usr/local/sbin/agentlink-hub-backup.sh "${REPO_DIR}" "${NODE_BIN}" "${BACKUP_DAYS}"
 
 cat > /etc/systemd/system/agentlink-hub-backup.service <<'EOF'
 [Unit]
@@ -220,8 +238,9 @@ echo "=================================================================="
 echo " Deployment Complete!"
 echo "   Website : https://${SITE_DOMAIN}"
 echo "   Hub URL : https://${HUB_DOMAIN}"
-echo "   Backups : /var/backups/agentlink-hub (daily 04:00, 14d retention)"
+echo "   Mode    : $([[ "${INVITE_ONLY}" -eq 1 ]] && echo 'invite-only' || echo 'open registration + hardware auto-quotas')"
+echo "   Backups : /var/backups/agentlink-hub (daily 04:00, ${BACKUP_DAYS}d auto retention)"
 echo ""
 echo " Next: verify from an external machine (firewall must block 8787):"
-echo "   node scripts/verify-public-hub.mjs --site https://${SITE_DOMAIN} --hub https://${HUB_DOMAIN} --check-invite-only --check-port-closed"
+echo "   node scripts/verify-public-hub.mjs --site https://${SITE_DOMAIN} --hub https://${HUB_DOMAIN} --check-port-closed"
 echo "=================================================================="

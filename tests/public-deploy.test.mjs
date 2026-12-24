@@ -53,6 +53,7 @@ test('deploy templates and vps-install.sh satisfy dual-site HTTPS, 200MB Git pus
   assert.equal(unit.includes('User=agentlink'), true);
   assert.equal(unit.includes('--host 127.0.0.1 --port 8787'), true);
   assert.equal(unit.includes('AGENTLINK_HUB_TRUST_PROXY=1'), true);
+  assert.equal(unit.includes('AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION=1'), true);
   assert.equal(unit.includes('ProtectSystem=strict'), true);
   assert.equal(unit.includes('ReadWritePaths=/var/lib/agentlink-hub'), true);
 
@@ -65,10 +66,12 @@ test('deploy templates and vps-install.sh satisfy dual-site HTTPS, 200MB Git pus
   const caddyReloadIdx = script.indexOf('systemctl reload caddy');
   assert.ok(initIdx > 0, 'vps-install.sh must call scripts/hub-init-owner.mjs');
   assert.ok(caddyReloadIdx > initIdx, 'vps-install.sh must initialize owner BEFORE reloading/exposing Caddy');
+  assert.equal(script.includes('--invite-only'), true, 'vps-install.sh must allow opting into --invite-only mode');
+  assert.equal(script.includes('hub/quotas.mjs'), true, 'vps-install.sh must auto-size backup retention via hub/quotas.mjs');
   assert.equal(script.includes('agentlink-hub-backup.timer'), true, 'vps-install.sh must install daily backup timer');
   assert.equal(script.includes('04:00:00'), true, 'Daily consistent backup timer must run at 04:00');
   assert.equal(script.includes('hub-backup.mjs'), true, 'Backup service must invoke scripts/hub-backup.mjs');
-  assert.equal(script.includes('mtime +14'), true, 'Backup script must prune snapshots older than 14 days');
+  assert.equal(script.includes('-mtime +${backupDays}'), true, 'Backup script must prune snapshots older than auto-sized retention days');
   assert.equal(script.includes('systemctl stop agentlink-hub'), true, 'Consistent backup must briefly stop Hub');
   assert.equal(script.includes('systemctl start agentlink-hub'), true, 'Consistent backup must restart Hub');
   assert.equal(script.includes('EXIT INT TERM'), true, 'Backup trap must catch EXIT INT TERM to guarantee Hub restart');

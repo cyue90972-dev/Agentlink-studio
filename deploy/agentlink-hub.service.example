@@ -1,7 +1,9 @@
 # Install as /etc/systemd/system/agentlink-hub.service (or let deploy/vps-install.sh render it).
 # Hub MUST stay bound to 127.0.0.1:8787; Caddy terminates TLS on :443.
+# Registration defaults to open + hardware auto-quotas + anti-abuse guards; set
+# AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION=0 to lock the Hub to invite-only mode.
 [Unit]
-Description=AgentLink Hub (Invite-Only Multi-Agent Coordination Server)
+Description=AgentLink Hub (Multi-Agent Coordination Server with Auto-Quotas)
 After=network-online.target
 Wants=network-online.target
 
@@ -12,12 +14,23 @@ Group=agentlink
 WorkingDirectory=/opt/agentlink
 ExecStart=/usr/bin/node hub/server.mjs --host 127.0.0.1 --port 8787 --data /var/lib/agentlink-hub --quiet
 Environment=AGENTLINK_HUB_TRUST_PROXY=1
+Environment=AGENTLINK_HUB_ALLOW_OPEN_REGISTRATION=1
 Environment=AGENTLINK_HUB_API_RATE_LIMIT=600
 Environment=AGENTLINK_HUB_USER_RATE_LIMIT=300
 Environment=AGENTLINK_HUB_AUTH_RATE_LIMIT=20
-Environment=AGENTLINK_HUB_REGISTER_RATE_LIMIT=60
 Environment=AGENTLINK_HUB_LOGIN_FAILURE_LIMIT=5
 Environment=AGENTLINK_HUB_LOGIN_LOCK_SECONDS=300
+# Hardware auto-quotas (small/standard/large) auto-size per-user projects, total projects,
+# total accounts, daily/minute registration caps, hourly project caps, Git push size, and
+# minimum free disk floor. Uncomment any line below only if you want manual overrides:
+# Environment=AGENTLINK_HUB_MAX_PROJECTS_PER_USER=3
+# Environment=AGENTLINK_HUB_MAX_TOTAL_PROJECTS=40
+# Environment=AGENTLINK_HUB_MAX_TOTAL_USERS=300
+# Environment=AGENTLINK_HUB_MAX_GIT_BODY_MB=50
+# Environment=AGENTLINK_HUB_MIN_FREE_DISK_MB=3072
+# Environment=AGENTLINK_HUB_REGISTER_RATE_LIMIT=10
+# Environment=AGENTLINK_HUB_REGISTER_DAILY_LIMIT=25
+# Environment=AGENTLINK_HUB_PROJECT_CREATE_HOURLY_LIMIT=5
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=15
