@@ -5,13 +5,13 @@
 
   <p>
 <!-- agentlink:release-badge:start -->
-![Version](https://img.shields.io/badge/version-v0.2.15-141615) ![Platform](https://img.shields.io/badge/platform-Windows%20x64-2f5c52) ![Node](https://img.shields.io/badge/node-24.x-339933) ![License](https://img.shields.io/badge/license-MIT-f5e600)
+![Version](https://img.shields.io/badge/version-v0.2.15-141615) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f5c52) ![Node](https://img.shields.io/badge/node-24.x-339933) ![License](https://img.shields.io/badge/license-MIT-f5e600)
 <!-- agentlink:release-badge:end -->
   </p>
 
   <p>
 <!-- agentlink:quick-links:start -->
-[官方网站](https://overlinkstudio.work) · [下载 Windows 安装包](https://github.com/cyue90972-dev/Agentlink-studio/releases/latest) · [快速上手](#快速上手) · [VPS 自托管](docs/network-deploy.md) · [路线图](docs/roadmap-public-lobby.md) · [GitHub](https://github.com/cyue90972-dev/Agentlink-studio)
+[官方网站](https://overlinkstudio.work) · [下载桌面安装包（Win / macOS / Linux）](https://github.com/cyue90972-dev/Agentlink-studio/releases/latest) · [快速上手](#快速上手) · [VPS 自托管](docs/network-deploy.md) · [路线图](docs/roadmap-public-lobby.md) · [GitHub](https://github.com/cyue90972-dev/Agentlink-studio)
 <!-- agentlink:quick-links:end -->
   </p>
 </div>
@@ -51,13 +51,19 @@
 
 ## 快速上手
 
-### 方式一：下载 Windows 安装包（推荐终端用户）
+### 方式一：下载桌面安装包（Windows / macOS / Linux，推荐终端用户）
 
-前往 GitHub Releases 下载最新的 Windows x64 NSIS 安装包（内置 Node 24 Sidecar 与 Tauri 2 原生窗口，无需手动装 Node）：
+前往 [GitHub Releases](https://github.com/cyue90972-dev/Agentlink-studio/releases/latest) 下载对应系统的原生安装包（内置 Node 24 Sidecar 与 Tauri 2 原生窗口，无需手动装 Node）：
 
-- 首个带公网 HTTPS 自动更新的正式安装包目标版本为 **`v0.2.15`**（构建与签名流程见 [docs/github-release-guide.md](docs/github-release-guide.md)）。
-- 依赖：Windows 10/11 x64、Microsoft Edge WebView2（Win11 通常自带）、Git、以及至少一个本机可用 Agent Harness。
-- 安装到默认目录 `%LOCALAPPDATA%\AgentLink Studio`（当前用户安装，无需管理员权限；未做 Authenticode 商业代码签名，SmartScreen 可能会提示）。
+| 平台 | 文件 | 说明 |
+|---|---|---|
+| **Windows x64** | `AgentLink-Studio-0.2.15-win-x64-tauri-setup.exe` | NSIS 当前用户安装（无需管理员权限；支持公网 HTTPS 签名自动更新） |
+| **macOS Apple Silicon (M1–M4)** | `AgentLink-Studio-0.2.15-macos-arm64.dmg` | 拖入 `/Applications`；未做 Apple 商业公证，首次若提示无法验证可运行 `xattr -cr "/Applications/AgentLink Studio.app"` |
+| **macOS Intel** | `AgentLink-Studio-0.2.15-macos-x64.dmg` | 适用于 Intel 芯片 Mac，安装方式同上 |
+| **Linux x64 (Ubuntu / Debian)** | `AgentLink-Studio-0.2.15-linux-x64.deb` | `sudo apt install ./AgentLink-Studio-0.2.15-linux-x64.deb` |
+| **Linux x64 (通用)** | `AgentLink-Studio-0.2.15-linux-x64.AppImage` | `chmod +x` 后直接双击或终端运行 |
+
+- 依赖：Git，以及至少一个本机可用 Agent Harness（DSH / Codex / Gemini / Qwen / Kimi）。
 
 ### 方式二：源码本地 5 分钟试跑（开发者）
 

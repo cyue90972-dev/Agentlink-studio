@@ -1,0 +1,190 @@
+name: Release Multi-Platform Installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing or new Release tag to attach installers to (e.g. v0.2.15)"
+        required: true
+        default: "v0.2.15"
+      skip_windows:
+        description: "Skip Windows build (keep existing locally signed Windows installer on this release)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS Apple Silicon
+            platform: macos-arm64
+            runner: macos-latest
+            bundles: dmg
+            os: macos
+          - label: macOS Intel
+            platform: macos-x64
+            runner: macos-15-intel
+            bundles: dmg
+            os: macos
+          - label: Linux x64
+            platform: linux-x64
+            runner: ubuntu-22.04
+            bundles: deb,appimage
+            os: linux
+          - label: Windows x64
+            platform: win-x64
+            runner: windows-latest
+            bundles: nsis
+            os: windows
+
+    steps:
+      - name: Check skip condition for Windows backfill
+        id: check
+        shell: bash
+        run: |
+          if [[ "${{ matrix.os }}" == "windows" && "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.skip_windows }}" == "true" ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Setup Rust stable
+        if: steps.check.outputs.skip != 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        if: steps.check.outputs.skip != 'true'
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install Linux Tauri system dependencies
+        if: steps.check.outputs.skip != 'true' && matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev
+
+      - name: Install npm dependencies
+        if: steps.check.outputs.skip != 'true'
+        run: npm ci
+
+      - name: Build Tauri bundle (${{ matrix.bundles }})
+        if: steps.check.outputs.skip != 'true'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          NO_STRIP: "true"
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          EXTRA_ARGS=()
+          if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+            echo "TAURI_SIGNING_PRIVATE_KEY not configured; building standard installers without updater .sig artifacts."
+            EXTRA_ARGS+=(--config '{"bundle":{"createUpdaterArtifacts":false}}')
+          fi
+          npx tauri build --bundles "${{ matrix.bundles }}" "${EXTRA_ARGS[@]}"
+
+      - name: Collect and normalize installer filenames
+        if: steps.check.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
+          mkdir -p dist-release
+
+          if [[ "${{ matrix.os }}" == "macos" ]]; then
+            DMG="$(find src-tauri/target -path '*/release/bundle/dmg/*.dmg' -type f | head -n 1)"
+            test -n "${DMG}"
+            cp "${DMG}" "dist-release/AgentLink-Studio-${VERSION}-${{ matrix.platform }}.dmg"
+          elif [[ "${{ matrix.os }}" == "linux" ]]; then
+            DEB="$(find src-tauri/target -path '*/release/bundle/deb/*.deb' -type f | head -n 1)"
+            APPIMG="$(find src-tauri/target -path '*/release/bundle/appimage/*.AppImage' -type f | head -n 1)"
+            test -n "${DEB}"
+            test -n "${APPIMG}"
+            cp "${DEB}" "dist-release/AgentLink-Studio-${VERSION}-${{ matrix.platform }}.deb"
+            cp "${APPIMG}" "dist-release/AgentLink-Studio-${VERSION}-${{ matrix.platform }}.AppImage"
+            chmod +x "dist-release/AgentLink-Studio-${VERSION}-${{ matrix.platform }}.AppImage"
+          elif [[ "${{ matrix.os }}" == "windows" ]]; then
+            EXE="$(find src-tauri/target -path '*/release/bundle/nsis/*-setup.exe' -type f | head -n 1)"
+            test -n "${EXE}"
+            cp "${EXE}" "dist-release/AgentLink-Studio-${VERSION}-win-x64-tauri-setup.exe"
+            if [[ -f "${EXE}.sig" ]]; then
+              cp "${EXE}.sig" "dist-release/AgentLink-Studio-${VERSION}-win-x64-tauri-setup.exe.sig"
+            fi
+          fi
+
+          ls -lh dist-release
+
+      - name: Upload build artifact
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.platform }}
+          path: dist-release/*
+          if-no-files-found: error
+
+  publish:
+    name: Upload Installers to GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all installer artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-installers
+          merge-multiple: true
+
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          echo "Target Release tag: ${TAG}"
+          ls -lh all-installers
+
+          if ! gh release view "${TAG}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "${TAG}" \
+              --repo "${{ github.repository }}" \
+              --title "AgentLink Studio ${TAG}" \
+              --notes "Multi-platform desktop installers for Windows, macOS (Apple Silicon & Intel), and Linux (.deb & .AppImage)."
+          fi
+
+          gh release upload "${TAG}" all-installers/* --repo "${{ github.repository }}" --clobber

@@ -29,19 +29,54 @@ fn data_dir() -> PathBuf {
     if let Some(value) = std::env::var_os("AGENTLINK_STUDIO_DATA_DIR") {
         return PathBuf::from(value);
     }
-    std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_default()
-        .join("AgentLink Studio")
+    #[cfg(windows)]
+    {
+        return std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_default()
+            .join("AgentLink Studio");
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default()
+            .join("Library")
+            .join("Application Support")
+            .join("AgentLink Studio");
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+            return PathBuf::from(xdg).join("agentlink-studio");
+        }
+        return std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default()
+            .join(".local")
+            .join("share")
+            .join("agentlink-studio");
+    }
 }
 
 fn default_install_dir_hint() -> String {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("%LOCALAPPDATA%"))
-        .join("AgentLink Studio")
-        .display()
-        .to_string()
+    #[cfg(windows)]
+    {
+        return std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("%LOCALAPPDATA%"))
+            .join("AgentLink Studio")
+            .display()
+            .to_string();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return "/Applications/AgentLink Studio.app".to_string();
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    {
+        return "~/.local/bin (AppImage) or /usr/bin (deb)".to_string();
+    }
 }
 
 #[cfg(windows)]
@@ -321,7 +356,8 @@ fn main() {
                 .min_inner_size(1080.0, 720.0)
                 .resizable(true)
                 .center();
-            // Opt-in debugging hook for UI automation only; normal launches never open CDP.
+            // Opt-in debugging hook for Windows WebView2 UI automation only; normal launches never open CDP.
+            #[cfg(windows)]
             if let Ok(port) = std::env::var("AGENTLINK_TAURI_REMOTE_DEBUG_PORT") {
                 if port.parse::<u16>().is_ok() {
                     window_builder = window_builder.additional_browser_args(&format!(

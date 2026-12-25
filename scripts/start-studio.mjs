@@ -21,7 +21,14 @@ const arg = (name, fallback) => {
 };
 const hasFlag = (name) => process.argv.includes(`--${name}`);
 
-const dataDir = path.resolve(arg('data', process.env.AGENTLINK_STUDIO_DATA_DIR || path.join(process.env.APPDATA || os.homedir(), 'AgentLink Studio')));
+function defaultDataDir() {
+  if (process.platform === 'win32') return path.join(process.env.APPDATA || os.homedir(), 'AgentLink Studio');
+  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'AgentLink Studio');
+  const xdg = process.env.XDG_DATA_HOME && process.env.XDG_DATA_HOME.trim();
+  return path.join(xdg || path.join(os.homedir(), '.local', 'share'), 'agentlink-studio');
+}
+
+const dataDir = path.resolve(arg('data', process.env.AGENTLINK_STUDIO_DATA_DIR || defaultDataDir()));
 fs.mkdirSync(dataDir, { recursive: true });
 
 function findEdge() {
@@ -98,7 +105,7 @@ if (noBrowser) {
   console.log(`Opened app window with Microsoft Edge (${edge}). Close the window to stop Studio.`);
 } else {
   // Last-resort fallback: open the app in the default browser.
-  const command = process.platform === 'win32' ? 'cmd.exe' : 'xdg-open';
+  const command = process.platform === 'win32' ? 'cmd.exe' : (process.platform === 'darwin' ? 'open' : 'xdg-open');
   const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
   spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   console.log('Edge was not found; opened the UI in the default browser instead.');
