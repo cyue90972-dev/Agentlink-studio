@@ -90,9 +90,9 @@ test('GitHub Actions release workflow builds Windows, macOS (arm64 + x64), and L
   assert.equal(wf.includes('ubuntu-22.04'), true);
   assert.equal(wf.includes('windows-latest'), true);
   assert.equal(wf.includes('libwebkit2gtk-4.1-dev'), true, 'Linux runner must install WebKitGTK 4.1 dependencies');
-  assert.equal(wf.includes('bundles: dmg'), true);
-  assert.equal(wf.includes('bundles: deb,appimage'), true);
-  assert.equal(wf.includes('bundles: nsis'), true);
+  assert.equal(/bundles:\s*"?dmg"?/.test(wf), true);
+  assert.equal(/bundles:\s*"?deb,appimage"?/.test(wf), true);
+  assert.equal(/bundles:\s*"?nsis"?/.test(wf), true);
   assert.equal(wf.includes('--bundles "${{ matrix.bundles }}"'), true);
   assert.equal(wf.includes('gh release upload'), true);
 });
