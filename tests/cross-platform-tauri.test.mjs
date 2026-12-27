@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveTargetTriple, sidecarFilename } from '../scripts/tauri/prepare.mjs';
+import { resolveTargetTriple, sidecarFilename, stageTauriRuntime } from '../scripts/tauri/prepare.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -23,6 +24,30 @@ test('prepare.mjs resolves Rust target triples and sidecar filenames for Windows
   assert.equal(sidecarFilename('x86_64-pc-windows-msvc'), 'node-x86_64-pc-windows-msvc.exe');
   assert.equal(sidecarFilename('aarch64-apple-darwin'), 'node-aarch64-apple-darwin');
   assert.equal(sidecarFilename('x86_64-unknown-linux-gnu'), 'node-x86_64-unknown-linux-gnu');
+});
+
+test('stageTauriRuntime succeeds on a clean Git checkout where optional examples/ directory is absent', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agentlink-stage-clean-'));
+  try {
+    for (const dir of ['studio', 'hub', 'src', 'scripts', 'docs', 'dsh', 'bin', 'locale']) {
+      fs.mkdirSync(path.join(tmp, dir), { recursive: true });
+      fs.writeFileSync(path.join(tmp, dir, 'keep.txt'), 'ok', 'utf8');
+    }
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ version: '0.2.15' }), 'utf8');
+    for (const file of ['README.md', 'LICENSE', 'icon.svg']) {
+      fs.writeFileSync(path.join(tmp, file), 'ok', 'utf8');
+    }
+    const fakeNode = path.join(tmp, 'fake-node');
+    fs.writeFileSync(fakeNode, 'binary', 'utf8');
+
+    const res = stageTauriRuntime({ rootDir: tmp, triple: 'x86_64-unknown-linux-gnu', nodeExecPath: fakeNode });
+    assert.equal(fs.existsSync(res.nodeSidecar), true);
+    assert.equal(path.basename(res.nodeSidecar), 'node-x86_64-unknown-linux-gnu');
+    assert.equal(fs.existsSync(path.join(res.runtimeDir, 'studio', 'keep.txt')), true);
+    assert.equal(fs.existsSync(path.join(res.runtimeDir, 'examples')), false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('src-tauri Cargo.toml, main.rs, and tauri.conf.json support Windows, macOS, and Linux builds cleanly', () => {
@@ -47,7 +72,7 @@ test('GitHub Actions release workflow builds Windows, macOS (arm64 + x64), and L
   assert.equal(fs.existsSync(wfPath), true, '.github/workflows/release.yml must exist');
   const wf = fs.readFileSync(wfPath, 'utf8');
   assert.equal(wf.includes('workflow_dispatch'), true);
-  assert.equal(wf.includes('macos-latest'), true);
+  assert.equal(/macos-(latest|14|15)/.test(wf), true);
   assert.equal(wf.includes('ubuntu-22.04'), true);
   assert.equal(wf.includes('windows-latest'), true);
   assert.equal(wf.includes('libwebkit2gtk-4.1-dev'), true, 'Linux runner must install WebKitGTK 4.1 dependencies');

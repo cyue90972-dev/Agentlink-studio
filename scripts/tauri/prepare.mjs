@@ -45,8 +45,14 @@ export function stageTauriRuntime({ rootDir, triple, nodeExecPath = process.exec
 
   fs.rmSync(runtimeDir, { recursive: true, force: true });
   fs.mkdirSync(runtimeDir, { recursive: true });
-  for (const dir of ['studio', 'hub', 'src', 'scripts', 'docs', 'examples', 'dsh', 'bin', 'locale']) {
+  for (const dir of ['studio', 'hub', 'src', 'scripts', 'docs', 'dsh', 'bin', 'locale']) {
     fs.cpSync(path.join(root, dir), path.join(runtimeDir, dir), { recursive: true });
+  }
+  for (const optionalDir of ['examples']) {
+    const src = path.join(root, optionalDir);
+    if (fs.existsSync(src)) {
+      fs.cpSync(src, path.join(runtimeDir, optionalDir), { recursive: true });
+    }
   }
   for (const file of ['package.json', 'README.md', 'LICENSE', 'icon.svg']) {
     fs.copyFileSync(path.join(root, file), path.join(runtimeDir, file));

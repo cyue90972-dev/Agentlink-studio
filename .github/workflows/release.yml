@@ -30,7 +30,7 @@ jobs:
         include:
           - label: macOS Apple Silicon
             platform: macos-arm64
-            runner: macos-latest
+            runner: macos-14
             bundles: dmg
             os: macos
           - label: macOS Intel
@@ -159,6 +159,7 @@ jobs:
   publish:
     name: Upload Installers to GitHub Release
     needs: build
+    if: always() && (needs.build.result == 'success' || needs.build.result == 'failure')
     runs-on: ubuntu-latest
     steps:
       - name: Download all installer artifacts
@@ -178,6 +179,10 @@ jobs:
             TAG="${{ github.ref_name }}"
           fi
           echo "Target Release tag: ${TAG}"
+          if [[ ! -d all-installers ]] || [[ -z "$(ls -A all-installers 2>/dev/null || true)" ]]; then
+            echo "ERROR: No installer artifacts were produced by any build job." >&2
+            exit 1
+          fi
           ls -lh all-installers
 
           if ! gh release view "${TAG}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
