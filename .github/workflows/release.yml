@@ -15,6 +15,10 @@ on:
         type: boolean
         required: false
         default: false
+      only_platform:
+        description: "Optional single platform filter (all, macos-arm64, macos-x64, linux-x64, win-x64)"
+        required: false
+        default: "all"
 
 permissions:
   contents: write
@@ -30,7 +34,7 @@ jobs:
         include:
           - label: macOS Apple Silicon
             platform: macos-arm64
-            runner: macos-14
+            runner: macos-15
             bundles: dmg
             os: macos
           - label: macOS Intel
@@ -50,15 +54,18 @@ jobs:
             os: windows
 
     steps:
-      - name: Check skip condition for Windows backfill
+      - name: Check skip condition for backfill or single-platform run
         id: check
         shell: bash
         run: |
+          SKIP="false"
           if [[ "${{ matrix.os }}" == "windows" && "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.skip_windows }}" == "true" ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+            SKIP="true"
           fi
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.only_platform }}" != "" && "${{ inputs.only_platform }}" != "all" && "${{ inputs.only_platform }}" != "${{ matrix.platform }}" ]]; then
+            SKIP="true"
+          fi
+          echo "skip=${SKIP}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout repository
         if: steps.check.outputs.skip != 'true'
@@ -159,7 +166,7 @@ jobs:
   publish:
     name: Upload Installers to GitHub Release
     needs: build
-    if: always() && (needs.build.result == 'success' || needs.build.result == 'failure')
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Download all installer artifacts
