@@ -45,6 +45,20 @@ test('stageTauriRuntime succeeds on a clean Git checkout where optional examples
     assert.equal(path.basename(res.nodeSidecar), 'node-x86_64-unknown-linux-gnu');
     assert.equal(fs.existsSync(path.join(res.runtimeDir, 'studio', 'keep.txt')), true);
     assert.equal(fs.existsSync(path.join(res.runtimeDir, 'examples')), false);
+
+    // Cross-compile sidecar binary override via AGENTLINK_NODE_SIDECAR_BIN
+    const armNode = path.join(tmp, 'node-arm64');
+    fs.writeFileSync(armNode, 'arm64-macho', 'utf8');
+    const prev = process.env.AGENTLINK_NODE_SIDECAR_BIN;
+    process.env.AGENTLINK_NODE_SIDECAR_BIN = armNode;
+    try {
+      const armRes = stageTauriRuntime({ rootDir: tmp, triple: 'aarch64-apple-darwin' });
+      assert.equal(path.basename(armRes.nodeSidecar), 'node-aarch64-apple-darwin');
+      assert.equal(fs.readFileSync(armRes.nodeSidecar, 'utf8'), 'arm64-macho');
+    } finally {
+      if (prev === undefined) delete process.env.AGENTLINK_NODE_SIDECAR_BIN;
+      else process.env.AGENTLINK_NODE_SIDECAR_BIN = prev;
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

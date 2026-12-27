@@ -35,12 +35,13 @@ export function sidecarFilename(triple) {
   return `node-${triple}${isWin ? '.exe' : ''}`;
 }
 
-export function stageTauriRuntime({ rootDir, triple, nodeExecPath = process.execPath } = {}) {
+export function stageTauriRuntime({ rootDir, triple, nodeExecPath } = {}) {
   const root = rootDir || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
   const tauriDir = path.join(root, 'src-tauri');
   const runtimeDir = path.join(tauriDir, 'resources', 'runtime');
   const binDir = path.join(tauriDir, 'binaries');
   const resolvedTriple = triple || resolveTargetTriple({ argv: process.argv.slice(2) });
+  const resolvedNodeBin = nodeExecPath || (process.env.AGENTLINK_NODE_SIDECAR_BIN && process.env.AGENTLINK_NODE_SIDECAR_BIN.trim()) || process.execPath;
   const nodeSidecar = path.join(binDir, sidecarFilename(resolvedTriple));
 
   fs.rmSync(runtimeDir, { recursive: true, force: true });
@@ -64,7 +65,7 @@ export function stageTauriRuntime({ rootDir, triple, nodeExecPath = process.exec
   );
 
   fs.mkdirSync(binDir, { recursive: true });
-  fs.copyFileSync(nodeExecPath, nodeSidecar);
+  fs.copyFileSync(resolvedNodeBin, nodeSidecar);
   if (!resolvedTriple.includes('windows')) {
     fs.chmodSync(nodeSidecar, 0o755);
   }
