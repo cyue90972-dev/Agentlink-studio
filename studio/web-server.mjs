@@ -13,8 +13,8 @@ import { acquireDataDirLock } from '../src/data-dir-lock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_VERSION = (() => {
-  try { return JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version || '0.2.14'; }
-  catch { return '0.2.14'; }
+  try { return JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version || '0.2.16'; }
+  catch { return '0.2.16'; }
 })();
 const STATIC = new Map([
   ['/', ['renderer/index.html', 'text/html; charset=utf-8']],
@@ -114,25 +114,60 @@ async function hubHealthy(hubUrl) {
   try { const response = await fetch(`${hubUrl}/api/health`, { signal: AbortSignal.timeout(1500) }); return response.ok; } catch { return false; }
 }
 
-/** Native Windows folder picker in the interactive session; env override is for automated tests. */
+export function resolveShowPathCommand(platform, target) {
+  if (platform === 'win32') return { command: 'explorer.exe', args: [target] };
+  if (platform === 'darwin') return { command: 'open', args: [target] };
+  return { command: 'xdg-open', args: [target] };
+}
+
+export function resolveDefaultDataDir(platform = process.platform, env = process.env, homeDir = os.homedir()) {
+  if (platform === 'win32') return path.join(env.APPDATA || homeDir, 'AgentLink Studio');
+  if (platform === 'darwin') return path.join(env.HOME || homeDir, 'Library', 'Application Support', 'AgentLink Studio');
+  const xdg = env.XDG_DATA_HOME && String(env.XDG_DATA_HOME).trim();
+  return path.join(xdg || path.join(env.HOME || homeDir, '.local', 'share'), 'agentlink-studio');
+}
+
+/** Native OS folder picker (Windows PowerShell, macOS AppleScript, Linux zenity/kdialog); env override is for automated tests. */
 async function pickFolderNative() {
   if (process.env.AGENTLINK_STUDIO_PICK_FOLDER) return { canceled: false, path: path.resolve(process.env.AGENTLINK_STUDIO_PICK_FOLDER) };
-  if (process.platform !== 'win32') throw Object.assign(new Error('Native folder picker is only implemented on Windows in this MVP.'), { code: 'PICKER_UNAVAILABLE' });
-  const script = [
-    "$ErrorActionPreference='Stop'",
-    'Add-Type -AssemblyName System.Windows.Forms',
-    "$d=New-Object System.Windows.Forms.FolderBrowserDialog",
-    "$d.Description='选择要上传到 AgentLink 的项目文件夹'",
-    '$d.ShowNewFolderButton=$false',
-    '$r=$d.ShowDialog()',
-    "if($r -eq [System.Windows.Forms.DialogResult]::OK){[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($d.SelectedPath))}",
-  ].join('; ');
-  const result = await spawnCaptureAsync('powershell.exe', ['-NoProfile', '-STA', '-Command', script], { timeoutMs: 600_000, windowsHide: true });
-  if (result.error || result.status !== 0) throw Object.assign(new Error(`无法打开文件夹选择器：${String(result.stderr || result.error?.message || '').slice(-400)}`), { code: 'PICKER_FAILED' });
-  const b64 = String(result.stdout || '').trim();
-  if (!b64) return { canceled: true };
-  try { return { canceled: false, path: Buffer.from(b64, 'base64').toString('utf8') }; }
-  catch { throw Object.assign(new Error('文件夹选择器返回了无法解析的路径。'), { code: 'PICKER_FAILED' }); }
+  if (process.platform === 'win32') {
+    const script = [
+      "$ErrorActionPreference='Stop'",
+      'Add-Type -AssemblyName System.Windows.Forms',
+      "$d=New-Object System.Windows.Forms.FolderBrowserDialog",
+      "$d.Description='选择要上传到 AgentLink 的项目文件夹'",
+      '$d.ShowNewFolderButton=$false',
+      '$r=$d.ShowDialog()',
+      "if($r -eq [System.Windows.Forms.DialogResult]::OK){[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($d.SelectedPath))}",
+    ].join('; ');
+    const result = await spawnCaptureAsync('powershell.exe', ['-NoProfile', '-STA', '-Command', script], { timeoutMs: 600_000, windowsHide: true });
+    if (result.error || result.status !== 0) throw Object.assign(new Error(`无法打开文件夹选择器：${String(result.stderr || result.error?.message || '').slice(-400)}`), { code: 'PICKER_FAILED' });
+    const b64 = String(result.stdout || '').trim();
+    if (!b64) return { canceled: true };
+    try { return { canceled: false, path: Buffer.from(b64, 'base64').toString('utf8') }; }
+    catch { throw Object.assign(new Error('文件夹选择器返回了无法解析的路径。'), { code: 'PICKER_FAILED' }); }
+  }
+  if (process.platform === 'darwin') {
+    const script = 'POSIX path of (choose folder with prompt "选择要上传到 AgentLink 的项目文件夹")';
+    const result = await spawnCaptureAsync('osascript', ['-e', script], { timeoutMs: 600_000 });
+    const stderr = String(result.stderr || '');
+    if (result.status !== 0 && (/User canceled/i.test(stderr) || /-128/.test(stderr))) return { canceled: true };
+    if (result.error || result.status !== 0) throw Object.assign(new Error(`无法打开 macOS 文件夹选择器：${stderr.slice(-300) || result.error?.message || ''}`), { code: 'PICKER_FAILED' });
+    const chosen = String(result.stdout || '').trim().replace(/\/+$/, '') || '/';
+    return chosen ? { canceled: false, path: chosen } : { canceled: true };
+  }
+  for (const [cmd, args] of [
+    ['zenity', ['--file-selection', '--directory', '--title=选择要上传到 AgentLink 的项目文件夹']],
+    ['kdialog', ['--getexistingdirectory', os.homedir()]],
+  ]) {
+    const result = await spawnCaptureAsync(cmd, args, { timeoutMs: 600_000 });
+    if (result.error?.code === 'ENOENT') continue;
+    if (result.status === 1 && !String(result.stdout || '').trim()) return { canceled: true };
+    if (result.error || result.status !== 0) throw Object.assign(new Error(`无法打开 Linux 文件夹选择器（${cmd}）：${String(result.stderr || result.error?.message || '').slice(-300)}`), { code: 'PICKER_FAILED' });
+    const chosen = String(result.stdout || '').trim();
+    return chosen ? { canceled: false, path: chosen } : { canceled: true };
+  }
+  throw Object.assign(new Error('当前 Linux 环境未安装 zenity 或 kdialog；请直接在上方输入框粘贴项目文件夹路径。'), { code: 'PICKER_UNAVAILABLE' });
 }
 
 /**
@@ -150,8 +185,8 @@ export async function createStudioWebServer({ dataDir, port = 8790, host = '127.
 
   async function ensureHub() {
     const hubUrl = service.store.profile.hubUrl;
-    if (await hubHealthy(hubUrl)) return true;
     if (!autoHub || !isLocalHubUrl(hubUrl)) return false;
+    if (await hubHealthy(hubUrl)) return true;
     const parsed = new URL(hubUrl);
     const hubPort = Number(parsed.port || 8787);
     if (hubServer && hubServerPort === hubPort) return hubHealthy(hubUrl);
@@ -243,7 +278,8 @@ export async function createStudioWebServer({ dataDir, port = 8790, host = '127.
         let stat;
         try { stat = fs.statSync(target); } catch { return sendJson(res, 200, { ok: false }); }
         if (!stat.isDirectory()) return sendJson(res, 200, { ok: false });
-        try { spawn('explorer.exe', [target], { detached: true, stdio: 'ignore', windowsHide: false }).unref(); return sendJson(res, 200, { ok: true }); }
+        const { command, args } = resolveShowPathCommand(process.platform, target);
+        try { spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref(); return sendJson(res, 200, { ok: true }); }
         catch { return sendJson(res, 200, { ok: false }); }
       }
       return sendText(res, 404, 'Not found.', 'text/plain; charset=utf-8');
@@ -286,7 +322,7 @@ function isMain() {
 
 if (isMain()) {
   const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
-  const dataDir = path.resolve(arg('data', process.env.AGENTLINK_STUDIO_DATA_DIR || path.join(process.env.APPDATA || os.homedir(), 'AgentLink Studio')));
+  const dataDir = path.resolve(arg('data', process.env.AGENTLINK_STUDIO_DATA_DIR || resolveDefaultDataDir()));
   const port = Number(arg('port', 8790));
   const s = await createStudioWebServer({ dataDir, port, host: '127.0.0.1' });
   console.log(`AgentLink Studio service: ${s.url}`);

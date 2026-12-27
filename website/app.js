@@ -132,7 +132,7 @@ function initWebsite() {
       const hubHost = new URL(SITE_CONFIG.hubUrl).host;
       vpsCmd.textContent =
         `sudo bash deploy/vps-install.sh --site-domain ${siteHost} --hub-domain ${hubHost}\n` +
-        `node scripts/verify-public-hub.mjs --site ${SITE_CONFIG.siteUrl} --hub ${SITE_CONFIG.hubUrl} --check-invite-only`;
+        `node scripts/verify-public-hub.mjs --site ${SITE_CONFIG.siteUrl} --hub ${SITE_CONFIG.hubUrl} --check-open-registration --check-port-closed`;
     } catch { /* keep fallback */ }
   }
 

@@ -14,6 +14,10 @@ import { probeServerHardware, resolveAutoQuotas, checkFreeDiskSpace } from './qu
 
 const MAX_JSON_BODY = 2 * 1024 * 1024;
 const DEFAULT_MAX_GIT_BODY = 200 * 1024 * 1024;
+const APP_VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.16'; }
+  catch { return '0.2.16'; }
+})();
 
 function securityHeaders() {
   return {
@@ -286,7 +290,7 @@ export async function createHubServer(options) {
     ['GET', /^\/api\/health$/, false, async () => ({
       ok: true,
       service: 'agentlink-hub',
-      version: '0.2.15',
+      version: APP_VERSION,
       protocolVersion: PROTOCOL_VERSION,
       registrationMode: allowOpenRegistration ? 'open' : 'invite-only',
       tier: quotas.tier,
@@ -404,6 +408,7 @@ export async function createHubServer(options) {
     }],
 
     ['GET', /^\/api\/projects\/([^/]+)$/, true, async ({ user, params }) => ({ ok: true, ...hub.getProjectView(params[0], user.id) })],
+    ['DELETE', /^\/api\/projects\/([^/]+)$/, true, async ({ user, params }) => ({ ok: true, ...hub.deleteUploadingProject(user.id, params[0]) })],
     ['POST', /^\/api\/projects\/([^/]+)\/presence$/, true, async ({ user, params }) => ({ ok: true, ...hub.touchPresence(user.id, params[0]) })],
     ['DELETE', /^\/api\/projects\/([^/]+)\/presence$/, true, async ({ user, params }) => ({ ok: true, ...hub.leavePresence(user.id, params[0]) })],
     ['POST', /^\/api\/projects\/([^/]+)\/activate$/, true, async ({ user, params }) => ({ ok: true, ...hub.activateProject(user.id, params[0]) })],

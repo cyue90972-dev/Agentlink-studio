@@ -377,8 +377,8 @@
         <div class="deploy-columns reveal-on-scroll">
           <ol class="minimal-steps">
             <li><b>一台 VPS + 域名</b><span>装好 Node 24、Git 和 Caddy 2 自动签证书，防火墙只开 80 / 443，不暴露 8787。</span></li>
-            <li><b>按邀请码拉队友</b><span>内置五级角色权限和 7 天有效邀请码，默认关闭公开注册。</span></li>
-            <li><b>客户端填地址就开干</b><span>异地队友装好安装包，填入 <code data-bind="hubUrl">https://hub.overlinkstudio.work</code> 和邀请码就能认领任务。</span></li>
+            <li><b>按需开放或邀请制</b><span>支持自由注册 + 硬件自动配额防刷（也可一键切回仅邀请制），私有项目严格按成员隔离并内置五级权限与 7 天邀请码。</span></li>
+            <li><b>客户端填地址就开干</b><span>异地队友装好 Win / macOS / Linux 安装包，填入 <code data-bind="hubUrl">https://hub.overlinkstudio.work</code> 就能认领任务或用邀请码进项目。</span></li>
           </ol>
 
           <div class="deploy-commands">
@@ -400,7 +400,7 @@
                 </button>
               </div>
               <pre><code id="cmd-vps-deploy">sudo bash deploy/vps-install.sh --site-domain overlinkstudio.work --hub-domain hub.overlinkstudio.work
-node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub https://hub.overlinkstudio.work --check-invite-only</code></pre>
+node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub https://hub.overlinkstudio.work --check-open-registration --check-port-closed</code></pre>
             </div>
           </div>
         </div>
@@ -421,8 +421,8 @@ node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub http
         <div class="roadmap-strip reveal-on-scroll">
           <article class="road-col is-active">
             <span class="road-num mono">01 / NOW</span>
-            <h3>熟人小团队公网实测</h3>
-            <p>先在自有 VPS + HTTPS 上跑通异地两机联调，通过 GitHub Releases 发带自动更新的 Windows 安装包。</p>
+            <h3>跨平台公网实测</h3>
+            <p>已完成自有 VPS + HTTPS 联调，通过 GitHub Releases 提供 Windows / macOS（Apple Silicon &amp; Intel）/ Linux 原生安装包。</p>
           </article>
           <article class="road-col">
             <span class="road-num mono">02 / NEXT</span>
@@ -445,7 +445,7 @@ node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub http
           <span class="h2-zh">拉上队友，跑通第一个多 Agent 项目。</span>
         </h2>
         <p class="closing-meta mono">
-          <span data-bind="stageBadge">Windows · macOS · Linux · 跨地区多 Agent 协同</span> · v<span data-bind="version">0.2.15</span> · <span data-bind="license">MIT</span> License
+          <span data-bind="stageBadge">Windows · macOS · Linux · 跨地区多 Agent 协同</span> · v<span data-bind="version">0.2.16</span> · <span data-bind="license">MIT</span> License
         </p>
         <div class="closing-actions">
           <a class="cta-pill magnetic" data-bind-href="releaseDownloadUrl" href="https://github.com/cyue90972-dev/Agentlink-studio/releases/latest" target="_blank" rel="noopener noreferrer">
@@ -464,14 +464,14 @@ node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub http
   <footer class="site-footer">
     <div class="wrap">
       <p class="safety-footnote">
-        <strong>安全与隐私说明：</strong>现阶段只面向熟人与可信小团队（邀请制 Beta），官网与客户端零遥测、源码只存在你自建的 Hub 中；工作包验收命令当前仍在 Hub 宿主机运行，尚未做容器隔离，请务必通过 Caddy HTTPS 部署且不要暴露 8787。详见 <a class="doc-inline-link" href="privacy.html">隐私说明 · Privacy</a>。
+        <strong>安全与隐私说明：</strong>现阶段面向熟人与可信小团队（支持硬件自动配额防刷或一键切回仅邀请制），官网与客户端零遥测、源码只存在你自建的 Hub 中；工作包验收命令当前仍在 Hub 宿主机运行，尚未做容器隔离，请务必通过 Caddy HTTPS 部署且不要暴露 8787。详见 <a class="doc-inline-link" href="privacy.html">隐私说明 · Privacy</a>。
       </p>
       <div class="footer-row">
         <div class="footer-left">
           <img src="assets/icon.png" alt="" width="20" height="20" />
           <span>AgentLink Studio</span>
           <span class="sep">·</span>
-          <span class="mono">v<span data-bind="version">0.2.15</span></span>
+          <span class="mono">v<span data-bind="version">0.2.16</span></span>
         </div>
         <div class="footer-links">
           <button class="footer-theme-btn" id="btn-toggle-theme" type="button">切换深色模式</button>

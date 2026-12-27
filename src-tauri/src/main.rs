@@ -309,14 +309,12 @@ fn main() {
             "AgentLink Studio 无法写入本机数据目录，因此无法启动。\n\n\
              数据目录：\n{}\n\n错误：\n{error}\n\n\
              可能原因：\n\
-             • 程序被安装到受限/沙箱目录，或当前用户没有写入权限（例如项目里的 dist 目录）\n\
-             • APPDATA 环境变量异常\n\n\
+             • 程序被安装到受限/沙箱目录，或当前用户没有数据目录写入权限\n\
+             • 数据目录环境变量异常（可通过 AGENTLINK_STUDIO_DATA_DIR 自定义）\n\n\
              处理方法：\n\
-             1. 关闭本窗口。\n\
-             2. 在 Windows“设置 → 应用”里卸载 AgentLink Studio。\n\
-             3. 把安装器复制到桌面/下载等普通目录，双击后使用默认安装目录：\n   {}\n\
-             4. 从桌面或开始菜单的 AgentLink Studio 快捷方式启动。\n\n\
-             详细错误会写到程序目录的 agentlink-startup-error.log。",
+             1. 确认当前用户对上述数据目录具有读写权限。\n\
+             2. 重新从常规安装位置启动应用：{}\n\n\
+             详细错误也会记录在数据目录的 tauri.log。",
             data_dir().display(),
             default_install_dir_hint()
         );
@@ -376,11 +374,11 @@ fn main() {
                     }
                     let message = format!(
                         "无法创建 AgentLink Studio 窗口。\n\n错误：{error}\n\n\
-                         请确认系统已安装 Microsoft Edge WebView2 Runtime。\n\
-                         如果程序被安装到受限/沙箱目录（例如项目的 dist 目录），请卸载后从普通目录重新运行安装器，\n\
-                         使用默认安装目录：{}\n\n\
-                         也可查看程序目录下的 agentlink-startup-error.log 和 %APPDATA%\\AgentLink Studio\\tauri.log。",
-                        default_install_dir_hint()
+                         请确认系统 WebView 运行时正常（Windows 需 WebView2，Linux 需 WebKitGTK 4.1），并且数据目录可写。\n\
+                         默认安装位置：{}\n\
+                         数据目录与日志：{}/tauri.log",
+                        default_install_dir_hint(),
+                        data_dir().display()
                     );
                     write_local_startup_error(&message);
                     show_error_dialog("AgentLink Studio 启动失败", &message);
@@ -393,9 +391,10 @@ fn main() {
         .unwrap_or_else(|error| {
             let message = format!(
                 "AgentLink Studio 初始化失败：\n\n{error}\n\n\
-                 请确认已安装 Microsoft Edge WebView2，并且安装目录/数据目录可写。\n\
-                 详细日志：%APPDATA%\\AgentLink Studio\\tauri.log\n\
-                 默认安装目录：{}",
+                 请确认系统 WebView 运行时正常且数据目录可写。\n\
+                 详细日志：{}/tauri.log\n\
+                 默认安装位置：{}",
+                data_dir().display(),
                 default_install_dir_hint()
             );
             write_local_startup_error(&message);

@@ -48,7 +48,7 @@ export class HubClient {
     return json;
   }
 
-  health(timeoutMs = 3000) {
+  health(timeoutMs = 8000) {
     return this.request('GET', '/api/health', undefined, { auth: false, timeoutMs });
   }
 
@@ -78,6 +78,7 @@ export class HubClient {
   renameMe(name) { return this.request('PATCH', '/api/me', { name }); }
   listProjects() { return this.request('GET', '/api/projects'); }
   createProject(payload) { return this.request('POST', '/api/projects', payload); }
+  deleteUploadingProject(id) { return this.request('DELETE', `/api/projects/${encodeURIComponent(id)}`); }
   getProject(id) { return this.request('GET', `/api/projects/${encodeURIComponent(id)}`, undefined, { timeoutMs: 30_000 }); }
   touchPresence(id) { return this.request('POST', `/api/projects/${encodeURIComponent(id)}/presence`, {}, { timeoutMs: 10_000 }); }
   leavePresence(id) { return this.request('DELETE', `/api/projects/${encodeURIComponent(id)}/presence`, undefined, { timeoutMs: 10_000 }); }

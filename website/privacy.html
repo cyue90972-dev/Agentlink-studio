@@ -50,7 +50,7 @@
           <span class="h2-zh">你的代码和数据，只留在你的电脑和自建服务器里。</span>
         </h1>
         <p class="doc-meta mono">
-          最后更新 · Last Updated: 2026-12-25 &nbsp;·&nbsp; 适用版本 v<span data-bind="version">0.2.15</span>+
+          最后更新 · Last Updated: 2026-12-27 &nbsp;·&nbsp; 适用版本 v<span data-bind="version">0.2.16</span>+
         </p>
       </header>
 
@@ -87,7 +87,7 @@
         <section class="doc-section">
           <h2>02 · 桌面端在本机保存哪些数据？<span class="mono">Desktop Workbench</span></h2>
           <p>
-            AgentLink Studio 桌面端默认将本地运行数据存放在 <code>%APPDATA%\AgentLink Studio</code>（可通过环境变量 <code>AGENTLINK_STUDIO_DATA_DIR</code> 修改）：
+            AgentLink Studio 桌面端默认将本地运行数据存放在本机应用数据目录（Windows：<code>%APPDATA%\AgentLink Studio</code>；macOS：<code>~/Library/Application Support/AgentLink Studio</code>；Linux：<code>~/.local/share/agentlink-studio</code>，均可通过环境变量 <code>AGENTLINK_STUDIO_DATA_DIR</code> 修改）：
           </p>
           <ul>
             <li><code>studio.json</code>：你配置的 Hub 地址、当前登录会话的 Access / Refresh Token 以及本地项目路径映射。<strong>此文件含登录凭据，请勿分享给他人或提交至公开仓库。</strong></li>
@@ -96,7 +96,7 @@
             <li><code>hub-data/</code>：仅在你使用本机内嵌 Hub 时产生。</li>
           </ul>
           <p>
-            卸载程序默认保留上述数据目录以防误删未同步项目；如需彻底清除本机痕迹，退出登录后手动删除 <code>%APPDATA%\AgentLink Studio</code> 即可。
+            卸载程序默认保留上述数据目录以防误删未同步项目；如需彻底清除本机痕迹，退出登录后手动删除对应平台的数据目录即可。
           </p>
         </section>
 
@@ -111,7 +111,7 @@
             <li><code>audit.log</code>：仅记录接口请求的审计元数据（来源 IP、HTTP 方法、请求路径、状态码、用户 ID、耗时），<strong>绝不记录请求正文、明文密码或 Bearer Token</strong>。</li>
           </ul>
           <p>
-            使用默认部署脚本时，每日一致性备份仅保留在服务器本地 <code>/var/backups/agentlink-hub</code>，默认自动清理 14 天前的旧快照。
+            使用默认部署脚本时，每日一致性备份仅保留在服务器本地 <code>/var/backups/agentlink-hub</code>，并按服务器硬盘规格自动清理 5～7 天前的旧快照。
           </p>
         </section>
 
@@ -160,7 +160,7 @@
           <img src="assets/icon.png" alt="" width="20" height="20" />
           <span>AgentLink Studio</span>
           <span class="sep">·</span>
-          <span class="mono">v<span data-bind="version">0.2.15</span></span>
+          <span class="mono">v<span data-bind="version">0.2.16</span></span>
         </div>
         <div class="footer-links">
           <button class="footer-theme-btn" id="btn-toggle-theme" type="button">切换深色模式</button>

@@ -4,10 +4,25 @@
 
 ---
 
-## 0.2.15（即将发布 — 首个公网自动更新安装包目标）
+## 0.2.16（2026-12-27 — 全平台桌面体验修复与硬件自动配额）
 
-- 绑定真实 VPS 域名、正式 Minisign 签名密钥与 `https://<domain>/updates/latest.json` 公网自动更新通道；
-- 由 `scripts/configure-release.mjs --version 0.2.15 --apply-tauri-updater` 注入生产配置后重新编译签名，并通过 GitHub Releases 分发。
+### 跨平台桌面修复（Windows / macOS / Linux）
+- **macOS 与 Linux 原生文件夹选择器与目录打开**：为 `studio/web-server.mjs` 实现 macOS (`osascript` / `open`) 与 Linux (`zenity` / `kdialog` / `xdg-open`) 原生调用，并把上传弹窗路径框升级为可手动编辑/粘贴，彻底打通 macOS 与 Linux 项目上传与打开工作副本。
+- **macOS / Linux 本机 Agent 自动发现与数据目录统一**：补齐 Homebrew (`/opt/homebrew/lib/node_modules`、`/usr/local/lib/node_modules`) 与 `~/.codex/bin` 扫描；统一三端默认数据目录与错误提示文案。
+- **GitHub Actions 全平台发版流水线升级**：支持 Windows x64、macOS Apple Silicon（交叉编译原生 arm64）、macOS Intel 与 Linux `.deb`/`.AppImage`；跳过条件前移至 job 级，默认要求所有目标平台成功才发布。
+
+### 公网 Hub 稳定性、防刷与用户体验
+- **服务端硬件自动配额与防刷保护**：`hub/quotas.mjs` 启动时按真实磁盘与内存自动分档（small / standard / large），限制单用户可拥有项目数、全服总项目与总账号数、每 IP 分钟/每日注册频率、每账号每小时建项目频率、单次 Git 推送体积及实时剩余磁盘硬兜底（`507 DISK_SPACE_LOW`）。
+- **上传失败自动回滚配额**：新增 `DELETE /api/projects/:id`（仅限 owner 清理未激活 `'uploading'` 项目），初始推送失败时自动回收空项目，不再永久占用配额。
+- **跨区网络与错误提示优化**：将跨区 Hub 健康检查超时从 `2.5s` 放宽至 `8s`；前端 `errorLabel()` 完整翻译所有配额/限流/邀请制错误码并区分「连不上」与「已连通但访问受限」；修复 Caddy 与 Hub 安全响应头重复，并支持 `verify-public-hub.mjs --check-open-registration` 无副作用探测。
+- **版本号统一**：修复侧边栏与 `hub/server.mjs` 写死旧版本号问题，统一从 `package.json` 动态读取。
+
+---
+
+## 0.2.15（2026-12-25 — 首个公网多平台正式发布）
+
+- 绑定 `overlinkstudio.work` / `hub.overlinkstudio.work` 公网 HTTPS 部署、Minisign 签名自动更新与 GitHub Releases 多平台安装包分发；
+- 升级新品牌图标与移动端 60fps 零模糊 SVG 光流官网，新增独立隐私说明页面 `website/privacy.html`。
 
 ---
 

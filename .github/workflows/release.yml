@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing or new Release tag to attach installers to (e.g. v0.2.15)"
+        description: "Existing or new Release tag to attach installers to (e.g. v0.2.16)"
         required: true
-        default: "v0.2.15"
+        default: "v0.2.16"
       skip_windows:
         description: "Skip Windows build (keep existing locally signed Windows installer on this release)"
         type: boolean
@@ -19,6 +19,11 @@ on:
         description: "Optional single platform filter (all, macos-arm64, macos-x64, linux-x64, win-x64)"
         required: false
         default: "all"
+      allow_partial_publish:
+        description: "Allow uploading succeeded installers even if another platform build failed"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -27,6 +32,9 @@ jobs:
   build:
     name: Build (${{ matrix.label }})
     runs-on: ${{ matrix.runner }}
+    if: >-
+      !(matrix.os == 'windows' && github.event_name == 'workflow_dispatch' && inputs.skip_windows == true) &&
+      !(github.event_name == 'workflow_dispatch' && inputs.only_platform != '' && inputs.only_platform != 'all' && inputs.only_platform != matrix.platform)
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -191,7 +199,9 @@ jobs:
   publish:
     name: Upload Installers to GitHub Release
     needs: build
-    if: always()
+    if: >-
+      needs.build.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.allow_partial_publish == true && needs.build.result == 'failure')
     runs-on: ubuntu-latest
     steps:
       - name: Download all installer artifacts

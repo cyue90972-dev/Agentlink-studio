@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "AgentLink Studio",
-  "version": "0.2.15",
+  "version": "0.2.16",
   "identifier": "com.agentlink.studio",
   "build": {
     "frontendDist": "../desktop",
@@ -70,15 +70,7 @@
         "https://overlinkstudio.work/updates/latest.json"
       ],
       "requireSignedVersion": true,
-      "macOS": {
-      "minimumSystemVersion": "11.0"
-    },
-    "linux": {
-      "appimage": {
-        "bundleMediaFramework": false
-      }
-    },
-    "windows": {
+      "windows": {
         "installMode": "passive"
       }
     }

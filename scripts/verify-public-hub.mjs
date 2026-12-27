@@ -6,7 +6,7 @@
  *   node scripts/verify-public-hub.mjs \
  *     --site https://agentlink.yourdomain.com \
  *     --hub https://hub.yourdomain.com \
- *     [--check-invite-only] \
+ *     [--check-open-registration | --check-invite-only] \
  *     [--check-port-closed] \
  *     [--timeout-ms 10000] \
  *     [--json]
@@ -75,6 +75,7 @@ export async function verifyPublicHub({
   siteUrl,
   hubUrl,
   checkInviteOnly = false,
+  checkOpenRegistration = false,
   checkPortClosed = false,
   timeoutMs = 10_000,
 } = {}) {
@@ -100,7 +101,7 @@ export async function verifyPublicHub({
     checks.push({ name: 'site-home', ok: false, detail: `Request failed: ${err.message}` });
   }
 
-  // 2. Updates manifest (/updates/latest.json) — optional before first 0.2.15 upload; validated strictly if present
+  // 2. Updates manifest (/updates/latest.json) — optional before first public upload; validated strictly if present
   try {
     const res = await fetchWithTimeout(`${cleanSite}/updates/latest.json`, {}, timeoutMs);
     if (res.status === 404) {
@@ -108,7 +109,7 @@ export async function verifyPublicHub({
         name: 'updates-manifest',
         ok: true,
         skipped: true,
-        detail: 'Not published yet (HTTP 404 — normal before uploading 0.2.15 latest.json)',
+        detail: 'Not published yet (HTTP 404 — normal before uploading latest.json)',
       });
     } else if (res.status === 200) {
       const json = await res.json();
@@ -129,9 +130,11 @@ export async function verifyPublicHub({
   }
 
   // 3. Hub /api/health + protocol version + security headers
+  let healthBody = null;
   try {
     const res = await fetchWithTimeout(`${cleanHub}/api/health`, {}, timeoutMs);
     const body = await res.json().catch(() => null);
+    healthBody = body;
     const protoHdr = res.headers.get(PROTOCOL_HEADER);
     const nosniff = res.headers.get('x-content-type-options');
     const frameDeny = res.headers.get('x-frame-options');
@@ -148,8 +151,8 @@ export async function verifyPublicHub({
       name: 'hub-health',
       ok,
       detail: ok
-        ? `HTTP 200, service=${body.service}, version=${body.version}, protocol=${body.protocolVersion}, security headers intact`
-        : `Health/header mismatch: status=${res.status}, proto=${protoHdr}, body=${JSON.stringify(body)}`,
+        ? `HTTP 200, service=${body.service}, version=${body.version}, protocol=${body.protocolVersion}, mode=${body.registrationMode || 'unknown'}, tier=${body.tier || 'default'}, security headers intact`
+        : `Health/header mismatch: status=${res.status}, proto=${protoHdr}, nosniff=${nosniff}, body=${JSON.stringify(body)}`,
     });
   } catch (err) {
     checks.push({ name: 'hub-health', ok: false, detail: `Request failed: ${err.message}` });
@@ -169,7 +172,22 @@ export async function verifyPublicHub({
     checks.push({ name: 'hub-protocol-426', ok: false, detail: `Request failed: ${err.message}` });
   }
 
-  // 5. Invite-only registration gate (explicit opt-in ONLY to avoid mutating an empty Hub)
+  // 5a. Open-registration + hardware auto-quota check (read-only via /api/health — zero junk users)
+  if (checkOpenRegistration) {
+    const openOk = healthBody?.registrationMode === 'open'
+      && typeof healthBody?.tier === 'string'
+      && Number(healthBody?.limits?.maxProjectsPerUser) >= 0
+      && Number(healthBody?.limits?.maxTotalProjects) >= 0;
+    checks.push({
+      name: 'hub-open-registration',
+      ok: openOk,
+      detail: openOk
+        ? `Open registration + auto-quotas active (tier=${healthBody.tier}, projects/user=${healthBody.limits.maxProjectsPerUser}, totalProjects=${healthBody.limits.maxTotalProjects})`
+        : `Expected registrationMode=open with auto-quotas on /api/health, got mode=${healthBody?.registrationMode || 'unknown'}`,
+    });
+  }
+
+  // 5b. Invite-only registration gate (explicit opt-in ONLY to avoid mutating an empty Hub)
   if (checkInviteOnly) {
     try {
       const res = await fetchWithTimeout(`${cleanHub}/api/users/register`, {
@@ -231,16 +249,17 @@ if (isMain()) {
   const siteUrl = option('site');
   const hubUrl = option('hub');
   const checkInviteOnly = argv.includes('--check-invite-only');
+  const checkOpenRegistration = argv.includes('--check-open-registration');
   const checkPortClosed = argv.includes('--check-port-closed');
   const timeoutMs = Number(option('timeout-ms', '10000')) || 10_000;
   const json = argv.includes('--json');
 
   if (!siteUrl || !hubUrl) {
-    console.error('Usage: node scripts/verify-public-hub.mjs --site https://<domain> --hub https://hub.<domain> [--check-invite-only] [--check-port-closed] [--json]');
+    console.error('Usage: node scripts/verify-public-hub.mjs --site https://<domain> --hub https://hub.<domain> [--check-open-registration | --check-invite-only] [--check-port-closed] [--json]');
     process.exit(1);
   }
 
-  const result = await verifyPublicHub({ siteUrl, hubUrl, checkInviteOnly, checkPortClosed, timeoutMs });
+  const result = await verifyPublicHub({ siteUrl, hubUrl, checkInviteOnly, checkOpenRegistration, checkPortClosed, timeoutMs });
   if (json) {
     console.log(JSON.stringify(result, null, 2));
   } else {

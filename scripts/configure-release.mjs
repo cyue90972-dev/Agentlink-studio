@@ -9,7 +9,7 @@
  *     --site-domain agentlink.yourdomain.com \
  *     --hub-domain hub.yourdomain.com \
  *     --github-repo owner/agentlink-studio \
- *     [--version 0.2.15] \
+ *     [--version 0.2.16] \
  *     [--updater-pubkey <base64>] \
  *     [--installer-url-mode github|vps] \
  *     [--apply-tauri-updater]
@@ -52,7 +52,7 @@ function assertValidVersion(value) {
   if (value === undefined || value === null || value === '') return null;
   const clean = String(value).trim().replace(/^v/i, '');
   if (!SEMVER_RE.test(clean)) {
-    throw new Error(`Invalid semantic version "${value}". Expected e.g. 0.2.15.`);
+    throw new Error(`Invalid semantic version "${value}". Expected e.g. 0.2.16.`);
   }
   return clean;
 }
@@ -94,7 +94,7 @@ export function configureRelease(rootDir, options = {}) {
       if (typeof parsed.version === 'string' && SEMVER_RE.test(parsed.version)) resolvedVersion = parsed.version;
     } catch { /* fallback below */ }
   }
-  if (!resolvedVersion) resolvedVersion = '0.2.15';
+  if (!resolvedVersion) resolvedVersion = '0.2.16';
 
   const siteUrl = `https://${siteDomain}`;
   const hubUrl = `https://${hubDomain}`;
@@ -127,12 +127,12 @@ export function configureRelease(rootDir, options = {}) {
   // 2. Update README.md idempotent marker blocks
   if (fs.existsSync(readmePath)) {
     let readme = fs.readFileSync(readmePath, 'utf8');
-    const quickLinks = `[官方网站](${siteUrl}) · [下载 Windows 安装包](${releaseDownloadUrl}) · [快速上手](#快速上手) · [VPS 自托管](docs/network-deploy.md) · [路线图](docs/roadmap-public-lobby.md) · [GitHub](${githubRepoUrl})`;
-    const releaseBadge = `![Version](https://img.shields.io/badge/version-v${resolvedVersion}-141615) ![Platform](https://img.shields.io/badge/platform-Windows%20x64-2f5c52) ![Node](https://img.shields.io/badge/node-24.x-339933) ![License](https://img.shields.io/badge/license-MIT-f5e600)`;
+    const quickLinks = `[官方网站](${siteUrl}) · [下载桌面安装包（Win / macOS / Linux）](${releaseDownloadUrl}) · [快速上手](#快速上手) · [VPS 自托管](docs/network-deploy.md) · [路线图](docs/roadmap-public-lobby.md) · [GitHub](${githubRepoUrl})`;
+    const releaseBadge = `![Version](https://img.shields.io/badge/version-v${resolvedVersion}-141615) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f5c52) ![Node](https://img.shields.io/badge/node-24.x-339933) ![License](https://img.shields.io/badge/license-MIT-f5e600)`;
     const vpsCmd = [
       '```bash',
       `sudo bash deploy/vps-install.sh --site-domain ${siteDomain} --hub-domain ${hubDomain} --owner-name Admin`,
-      `node scripts/verify-public-hub.mjs --site ${siteUrl} --hub ${hubUrl} --check-invite-only --check-port-closed`,
+      `node scripts/verify-public-hub.mjs --site ${siteUrl} --hub ${hubUrl} --check-open-registration --check-port-closed`,
       '```',
     ].join('\n');
 
@@ -217,7 +217,7 @@ if (isMain()) {
   const applyTauriUpdater = argv.includes('--apply-tauri-updater');
 
   if (!siteDomain || !hubDomain || !githubRepo) {
-    console.error('Usage: node scripts/configure-release.mjs --site-domain <domain> --hub-domain <hub.domain> --github-repo <owner/repo> [--version 0.2.15] [--updater-pubkey <base64>] [--installer-url-mode github|vps] [--apply-tauri-updater]');
+    console.error('Usage: node scripts/configure-release.mjs --site-domain <domain> --hub-domain <hub.domain> --github-repo <owner/repo> [--version 0.2.16] [--updater-pubkey <base64>] [--installer-url-mode github|vps] [--apply-tauri-updater]');
     process.exit(1);
   }
 

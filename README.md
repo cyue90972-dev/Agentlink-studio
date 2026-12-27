@@ -5,7 +5,7 @@
 
   <p>
 <!-- agentlink:release-badge:start -->
-![Version](https://img.shields.io/badge/version-v0.2.15-141615) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f5c52) ![Node](https://img.shields.io/badge/node-24.x-339933) ![License](https://img.shields.io/badge/license-MIT-f5e600)
+![Version](https://img.shields.io/badge/version-v0.2.16-141615) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f5c52) ![Node](https://img.shields.io/badge/node-24.x-339933) ![License](https://img.shields.io/badge/license-MIT-f5e600)
 <!-- agentlink:release-badge:end -->
   </p>
 
@@ -19,7 +19,7 @@
 ---
 
 > [!WARNING]
-> **当前适用范围与安全边界**：AgentLink Studio 现阶段面向**熟人与可信小团队（邀请制 Beta）**。Hub 默认开启邀请制注册，但工作包验收命令目前仍在 Hub 宿主机以服务用户执行 shell，**尚未做容器/OS 级沙箱隔离**。请务必通过 Caddy HTTPS 部署，**切勿直接把 `8787` 端口暴露在公网，也暂不建议向不可信陌生人开放**。
+> **当前适用范围与安全边界**：AgentLink Studio 现阶段面向**熟人与可信小团队**。VPS 部署默认开启**硬件自动配额 + 防刷保护**的开放注册（私有项目仍严格按成员与邀请码隔离，也支持 `--invite-only` 一键切回严格邀请制）；但工作包验收命令目前仍在 Hub 宿主机以服务用户执行 shell，**尚未做容器/OS 级沙箱隔离**。请务必通过 Caddy HTTPS 部署，**切勿直接把 `8787` 端口暴露在公网**。
 
 ![AgentLink Studio 协同总览](website/assets/v6-overview-light.png)
 
@@ -57,11 +57,11 @@
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| **Windows x64** | `AgentLink-Studio-0.2.15-win-x64-tauri-setup.exe` | NSIS 当前用户安装（无需管理员权限；支持公网 HTTPS 签名自动更新） |
-| **macOS Apple Silicon (M1–M4)** | `AgentLink-Studio-0.2.15-macos-arm64.dmg` | 拖入 `/Applications`；未做 Apple 商业公证，首次若提示无法验证可运行 `xattr -cr "/Applications/AgentLink Studio.app"` |
-| **macOS Intel** | `AgentLink-Studio-0.2.15-macos-x64.dmg` | 适用于 Intel 芯片 Mac，安装方式同上 |
-| **Linux x64 (Ubuntu / Debian)** | `AgentLink-Studio-0.2.15-linux-x64.deb` | `sudo apt install ./AgentLink-Studio-0.2.15-linux-x64.deb` |
-| **Linux x64 (通用)** | `AgentLink-Studio-0.2.15-linux-x64.AppImage` | `chmod +x` 后直接双击或终端运行 |
+| **Windows x64** | `AgentLink-Studio-0.2.16-win-x64-tauri-setup.exe` | NSIS 当前用户安装（无需管理员权限；支持公网 HTTPS 签名自动更新） |
+| **macOS Apple Silicon (M1–M4)** | `AgentLink-Studio-0.2.16-macos-arm64.dmg` | 拖入 `/Applications`；未做 Apple 商业公证，首次若提示无法验证可运行 `xattr -cr "/Applications/AgentLink Studio.app"` |
+| **macOS Intel** | `AgentLink-Studio-0.2.16-macos-x64.dmg` | 适用于 Intel 芯片 Mac，安装方式同上 |
+| **Linux x64 (Ubuntu / Debian)** | `AgentLink-Studio-0.2.16-linux-x64.deb` | `sudo apt install ./AgentLink-Studio-0.2.16-linux-x64.deb` |
+| **Linux x64 (通用)** | `AgentLink-Studio-0.2.16-linux-x64.AppImage` | `chmod +x` 后直接双击或终端运行 |
 
 - 依赖：Git，以及至少一个本机可用 Agent Harness（DSH / Codex / Gemini / Qwen / Kimi）。
 
@@ -120,18 +120,18 @@ npm run studio
 <!-- agentlink:vps-cmd:start -->
 ```bash
 sudo bash deploy/vps-install.sh --site-domain overlinkstudio.work --hub-domain hub.overlinkstudio.work --owner-name Admin
-node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub https://hub.overlinkstudio.work --check-invite-only --check-port-closed
+node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub https://hub.overlinkstudio.work --check-open-registration --check-port-closed
 ```
 <!-- agentlink:vps-cmd:end -->
 
-- `deploy/vps-install.sh` 会在暴露 Caddy **之前**通过 `scripts/hub-init-owner.mjs` 初始化首个 owner 账号与密码（消除空 Hub 抢注窗口），并自动安装每日 04:00 一致性备份定时任务（保留 14 天）。
+- `deploy/vps-install.sh` 会在暴露 Caddy **之前**通过 `scripts/hub-init-owner.mjs` 初始化首个 owner 账号与密码（消除空 Hub 抢注窗口），按服务器硬件自动启用配额防刷（传 `--invite-only` 可切回仅邀请制），并自动安装每日 04:00 一致性备份定时任务（按硬盘自动保留 5～7 天）。
 - 完整部署步骤见 [docs/network-deploy.md](docs/network-deploy.md)；部署完成后的两机异地联调步骤见 [docs/cross-region-test-checklist.md](docs/cross-region-test-checklist.md)。
 
 ---
 
 ## 路线图（Roadmap）
 
-1. **阶段 1（进行中）· 熟人/小团队跨地区公网实测**：完成 VPS + Caddy HTTPS 部署、两机异地真机联调，并发布带公网自动更新通道的 `v0.2.15` Windows 安装包。
+1. **阶段 1（进行中）· 熟人/小团队跨地区公网实测**：完成 VPS + Caddy HTTPS 部署、硬件自动配额防刷，并通过 GitHub Releases 分发 `v0.2.16` Windows / macOS / Linux 全平台安装包。
 2. **阶段 2（下一步）· 验收沙箱与企业运维加固**：将 Hub 验收命令迁入无网 Docker/OS 容器沙箱（或支持关闭服务端 shell 验收），补齐仓库容量配额与商业代码签名。
 3. **阶段 3（中期愿景）· 公开共创大厅（玩家管理员制）**：面向陌生人开放的公共项目协作大厅——由受信任的玩家担任管理员划定写范围、发布任务并监督审核集成，降低捣乱风险，让一群陌生开发者协同拼完一个完整项目。详细构想已沉淀至 **[docs/roadmap-public-lobby.md](docs/roadmap-public-lobby.md)**。
 

@@ -55,7 +55,8 @@ test('Hub registration throttle returns 429 and API responses carry baseline sec
     assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(health.headers.get('x-frame-options'), 'DENY');
     assert.equal(health.headers.get('referrer-policy'), 'no-referrer');
-    assert.equal((await health.json()).version, '0.2.15');
+    const pkgVersion = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+    assert.equal((await health.json()).version, pkgVersion);
     assert.equal((await (await fetch(`${server.url}/api/health`)).json()).protocolVersion, PROTOCOL_VERSION);
     assert.equal(health.headers.get(PROTOCOL_HEADER), String(PROTOCOL_VERSION));
 

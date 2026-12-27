@@ -725,6 +725,22 @@ export class Hub {
     return this.getProjectView(project, userId);
   }
 
+  /** Clean up an unactivated 'uploading' project when initial Git upload fails, restoring quota slots. */
+  deleteUploadingProject(userId, projectId) {
+    this.requireUser(userId);
+    const project = this.getProjectOrThrow(projectId);
+    this.requirePermission(project, userId, 'transferOwnership');
+    if (project.state !== 'uploading') {
+      throw new HubError(409, 'PROJECT_ALREADY_READY', 'Only unactivated uploading projects can be discarded automatically.');
+    }
+    delete this.state.projects[projectId];
+    this.save();
+    for (const dir of [this.git.repoDir(projectId), this.git.pushRepoDir(projectId)]) {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+    }
+    return { deletedProjectId: projectId };
+  }
+
   /** Called by the owner app after it has pushed the initial branches to /git/<id>.git. */
   activateProject(userId, projectId) {
     const project = this.getProjectOrThrow(projectId);

@@ -308,7 +308,7 @@ export class StudioService extends EventEmitter {
     return count;
   }
 
-  async hubHealth(hubUrl = this.store.profile.hubUrl, timeoutMs = 2500) {
+  async hubHealth(hubUrl = this.store.profile.hubUrl, timeoutMs = 8000) {
     try {
       const health = await new HubClient({ baseUrl: hubUrl }).health(timeoutMs);
       if (Number(health.protocolVersion) !== PROTOCOL_VERSION) {
@@ -426,10 +426,15 @@ export class StudioService extends EventEmitter {
           projects.push({ ...summary, localOrigin: record.origin ? { ...record.origin } : null });
         }
       } catch (error) {
-        hub = { connected: false, url: hubUrl, error: errorInfo(error) };
+        hub = { connected: false, reachable: true, url: hubUrl, error: errorInfo(error) };
       }
     }
+    const version = (() => {
+      try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version || '0.2.16'; }
+      catch { return '0.2.16'; }
+    })();
     return {
+      version,
       profile: { ...this.store.profile },
       hub,
       account,
@@ -552,7 +557,14 @@ export class StudioService extends EventEmitter {
       await this.localGit.pushInitial(info.root, info.branch, safeGitUrl, client.token);
       await client.activateProject(projectId);
     } catch (error) {
-      throw new Error(`Hub 项目 ${projectName} 已创建，但上传初始仓库失败：${error.message}。可以在 Hub 里重新尝试上传，或删除这个空项目后重试。`);
+      let cleaned = false;
+      try {
+        await client.deleteUploadingProject(projectId);
+        cleaned = true;
+      } catch { /* best effort */ }
+      throw new Error(cleaned
+        ? `上传初始仓库失败（已自动回滚未完成的空项目，不占用你的项目配额）：${error.message}`
+        : `Hub 项目 ${projectName} 已创建，但上传初始仓库失败：${error.message}。`);
     }
     this.store.upsertRecord(projectId, {
       id: projectId, name: projectName, hubUrl,

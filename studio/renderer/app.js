@@ -162,6 +162,24 @@ function errorLabel(error) {
   if (error.code === 'PROJECT_ONLINE_LIMIT_REACHED') {
     return '当前项目同时在线处理任务人数已达上限（最多 5 人），请等待其他成员完成或下线后再试。[PROJECT_ONLINE_LIMIT_REACHED]';
   }
+  if (error.code === 'USER_PROJECT_LIMIT_REACHED') {
+    return `你的个人可创建项目数已达服务器配额上限（你仍可通过邀请码加入其他人的项目）。[USER_PROJECT_LIMIT_REACHED]`;
+  }
+  if (error.code === 'HUB_PROJECT_LIMIT_REACHED') {
+    return '当前 Hub 服务器总项目数已达容量上限，请联系服主清理旧项目或扩容。[HUB_PROJECT_LIMIT_REACHED]';
+  }
+  if (error.code === 'HUB_USER_LIMIT_REACHED') {
+    return '当前 Hub 服务器注册账号数已达容量上限，请联系服主处理。[HUB_USER_LIMIT_REACHED]';
+  }
+  if (error.code === 'DISK_SPACE_LOW') {
+    return 'Hub 服务器剩余磁盘空间低于安全阈值，已暂停新建项目与代码推送以保护服务器，请联系服主清理空间。[DISK_SPACE_LOW]';
+  }
+  if (error.code === 'RATE_LIMITED') {
+    return '当前操作或注册过于频繁，已触发服务器防刷限流，请稍后再试。[RATE_LIMITED]';
+  }
+  if (error.code === 'REGISTRATION_REQUIRES_INVITE') {
+    return '当前 Hub 为仅邀请注册模式：请用已有账号登录，或使用项目邀请码加入。[REGISTRATION_REQUIRES_INVITE]';
+  }
   return error.code && error.code !== 'ERROR' ? `${error.message} [${error.code}]` : error.message;
 }
 
@@ -177,6 +195,8 @@ function renderSidebar() {
     return;
   }
   const { profile, hub, agent } = boot;
+  const sideVerEl = document.getElementById('side-version-value');
+  if (sideVerEl && boot.version) sideVerEl.textContent = String(boot.version);
   const name = profile?.name || '我';
   const avatar = document.querySelector('.side-user .avatar');
   if (avatar) { avatar.textContent = initialsOf(name); avatar.style.background = gradientFor(name); avatar.title = name; }
@@ -282,9 +302,12 @@ async function refreshBootSilently() {
 function renderHubBanner(boot) {
   if (boot.hub?.connected !== false) return '';
   const local = localHubUrl(boot.hub?.url || boot.profile?.hubUrl || '');
+  const reachable = boot.hub?.reachable === true;
+  const title = reachable ? 'Hub 已连通，但账号访问受限' : '暂时连不上 Hub 联络点';
+  const detail = boot.hub?.error ? errorLabel(boot.hub.error) : '请检查地址或网络。';
   return `<div class="hub-banner">
     <span style="width:34px;height:34px;border-radius:10px;background:#f7e4bb;display:grid;place-items:center;color:#9a6914;flex:none">${icon('alert', 18)}</span>
-    <div style="min-width:0"><strong>暂时连不上 Hub 联络点</strong><p>${esc(boot.hub?.error?.message || '请检查地址或网络。')}</p></div>
+    <div style="min-width:0"><strong>${esc(title)}</strong><p>${esc(detail)}</p></div>
     <div class="banner-actions">
       ${local ? `<button class="btn ghost small" type="button" data-action="start-local-hub">${icon('play', 13)} 启动本机 Hub</button>` : ''}
       <button class="btn ghost small" type="button" data-action="retry-boot">${icon('refresh', 13)} 重试连接</button>
@@ -1270,7 +1293,10 @@ drawerLayer.addEventListener('click', async (event) => {
   }
   if (event.target.closest('[data-drawer-show]')) {
     const run = state.runs[`${state.project?.id}:${state.drawerPkg}`];
-    if (run?.workspace && !run.workspaceCleaned) window.studio.showItemInFolder(run.workspace);
+    if (run?.workspace && !run.workspaceCleaned) {
+      const res = await window.studio.showItemInFolder(run.workspace);
+      if (res && res.ok === false) toast(`无法打开目录：${run.workspace}`, 'error');
+    }
     return;
   }
   if (event.target.closest('[data-drawer-copy]')) {
@@ -1341,8 +1367,8 @@ async function openProjectModal() {
     <div class="modal-body">
       <div class="field"><label for="pf-name">项目名称</label><input class="input" id="pf-name" placeholder="例如：TaskFlow 结算模块" autocomplete="off" /></div>
       <div class="field"><label for="pf-desc">项目描述（可选）</label><textarea class="textarea" id="pf-desc" rows="2" placeholder="这个项目要一起做什么？"></textarea></div>
-      <div class="field"><label>项目文件夹</label>
-        <div class="folder-picker"><div class="folder-path" id="pf-folder">尚未选择文件夹</div><button class="btn ghost" id="pf-pick" type="button">${icon('folder', 15)} 选择文件夹</button></div>
+      <div class="field"><label for="pf-folder">项目文件夹</label>
+        <div class="folder-picker"><input class="input folder-path" id="pf-folder" placeholder="点击右侧选择，或直接粘贴本地 Git 项目路径" autocomplete="off" spellcheck="false" /><button class="btn ghost" id="pf-pick" type="button">${icon('folder', 15)} 选择文件夹</button></div>
         <div class="hint">需要是一个干净的 Git 仓库（已提交、无未提交改动）。上传的是已经提交的 Git 历史；不会上传未提交内容。</div>
       </div>
       <div id="pf-preview"></div>
@@ -1395,16 +1421,24 @@ async function openProjectModal() {
     try { preview = await api('commitLocalChanges', { folder, message: 'Save local changes before uploading to AgentLink Hub' }); setBusy(false); renderPreview(); toast('本地改动已提交，可以上传了。', 'success'); }
     catch (error) { setBusy(false); setError(`${errorLabel(error)}`); }
   }
+  async function selectFolderPath(nextPath) {
+    const clean = String(nextPath || '').trim();
+    if (!clean) return;
+    folder = clean;
+    folderEl.value = folder; folderEl.classList.add('set'); setError('');
+    if (!nameEl.value.trim()) nameEl.value = basenameOfPath(folder);
+    preview = null; previewEl.innerHTML = `<div class="preview-card"><div>${icon('refresh', 14)} 正在检查本地 Git 状态…</div></div>`;
+    try { await refreshPreview(); }
+    catch (error) { preview = null; previewEl.innerHTML = ''; refreshUpload(); setError(`读取文件夹失败：${errorLabel(error)}`); }
+  }
+  folderEl.addEventListener('change', () => { if (!busy && folderEl.value.trim() && folderEl.value.trim() !== folder) void selectFolderPath(folderEl.value); });
+  folderEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !busy && folderEl.value.trim()) { e.preventDefault(); void selectFolderPath(folderEl.value); } });
   pickEl.addEventListener('click', async () => {
     if (busy) return;
     try {
       const picked = await window.studio.pickFolder();
       if (!picked || picked.canceled || !picked.path) return;
-      folder = picked.path;
-      folderEl.textContent = folder; folderEl.classList.add('set'); setError('');
-      if (!nameEl.value.trim()) nameEl.value = basenameOfPath(folder);
-      preview = null; previewEl.innerHTML = `<div class="preview-card"><div>${icon('refresh', 14)} 正在检查本地 Git 状态…</div></div>`;
-      await refreshPreview();
+      await selectFolderPath(picked.path);
     } catch (error) { setError(`读取文件夹失败：${errorLabel(error)}`); }
   });
   uploadEl.addEventListener('click', async () => {
@@ -1995,7 +2029,12 @@ viewRoot.addEventListener('click', async (event) => {
       case 'integrate': await integrateFlow(target.dataset.id); break;
       case 'sync-origin': await syncOriginFlow(); break;
       case 'show-origin': {
-        const p = state.project?.localOrigin?.path; if (p) await window.studio.showItemInFolder(p); break;
+        const p = state.project?.localOrigin?.path;
+        if (p) {
+          const res = await window.studio.showItemInFolder(p);
+          if (res && res.ok === false) toast(`无法打开目录：${p}`, 'error');
+        }
+        break;
       }
       case 'release-task': await releaseTaskFlow(target.dataset.id); break;
       case 'retry-task': await retryTaskFlow(target.dataset.id); break;

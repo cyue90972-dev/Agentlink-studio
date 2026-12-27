@@ -70,12 +70,24 @@ function isFile(file) {
   try { return fs.statSync(file).isFile(); } catch { return false; }
 }
 
+const STUDIO_VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version || '0.2.16'; }
+  catch { return '0.2.16'; }
+})();
+
 function npmGlobalRoots() {
   const roots = [];
   if (process.env.APPDATA) roots.push(path.join(process.env.APPDATA, 'npm', 'node_modules'));
   if (process.env.npm_config_prefix) roots.push(path.join(process.env.npm_config_prefix, 'node_modules'));
   if (process.env.LOCALAPPDATA) roots.push(path.join(process.env.LOCALAPPDATA, 'npm', 'node_modules'));
   if (process.execPath) roots.push(path.join(path.dirname(process.execPath), 'node_modules'));
+  if (process.platform !== 'win32') {
+    roots.push('/opt/homebrew/lib/node_modules', '/usr/local/lib/node_modules', '/usr/lib/node_modules');
+    if (process.env.HOME) {
+      roots.push(path.join(process.env.HOME, '.npm-global', 'lib', 'node_modules'));
+      roots.push(path.join(process.env.HOME, '.local', 'lib', 'node_modules'));
+    }
+  }
   return [...new Set(roots)];
 }
 
@@ -160,6 +172,7 @@ function fromCodexCommon() {
   const roots = [];
   if (process.env.LOCALAPPDATA) roots.push(path.join(process.env.LOCALAPPDATA, 'OpenAI', 'Codex', 'bin'));
   if (process.env.USERPROFILE) roots.push(path.join(process.env.USERPROFILE, '.codex', 'bin'));
+  if (process.env.HOME) roots.push(path.join(process.env.HOME, '.codex', 'bin'));
   const found = [];
   for (const root of roots) {
     try {
@@ -291,7 +304,7 @@ function launchFor(id, status) {
  * events update/permission/log/exit, newSession, setConfigOption, prompt,
  * closeSession and dispose. Codex's exec adapter implements the same surface.
  */
-export async function connectHarnessAgent(id, { bridgeHome = defaultBridgeHome(), clientInfo = { name: 'agentlink-studio', version: '0.2.14' } } = {}) {
+export async function connectHarnessAgent(id, { bridgeHome = defaultBridgeHome(), clientInfo = { name: 'agentlink-studio', version: STUDIO_VERSION } } = {}) {
   if (!HARNESS_DEFINITIONS[id]) throw new HarnessError('HARNESS_UNKNOWN', `未知的 Harness：${id}`);
   const status = getHarnessStatus(id, { bridgeHome });
   if (!status.available) throw new HarnessError('HARNESS_UNAVAILABLE', `${status.name} 不可用：${status.message} ${status.loginHint || ''}`.trim());

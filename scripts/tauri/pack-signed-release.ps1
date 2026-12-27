@@ -2,10 +2,10 @@
 # and generate dist/updates/latest.json for GitHub Releases + VPS /updates/.
 # Never stores or echoes your Minisign private key password.
 param(
-  [string]$Version = '0.2.15',
+  [string]$Version = '0.2.16',
   [string]$GithubRepo = 'cyue90972-dev/Agentlink-studio',
   [string]$KeyPath = (Join-Path $env:USERPROFILE '.tauri\agentlink-prod-updater.key'),
-  [string]$TargetDir = (Join-Path $env:TEMP 'agentlink-tauri-build-0215')
+  [string]$TargetDir = (Join-Path $env:TEMP 'agentlink-tauri-build-0216')
 )
 
 $ErrorActionPreference = 'Stop'
