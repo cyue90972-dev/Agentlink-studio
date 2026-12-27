@@ -162,12 +162,20 @@ export class LocalGit {
     ], { token, timeoutMs: 300_000 });
   }
 
-  /**
-   * Clone the read-only hub truth repo without checking out, then create the
-   * exact work branch at the hub-issued base commit. One independent clone per
-   * lease makes local worktree cleanup/recovery trivial.
-   */
-  async createTaskWorkspace({ projectId, packageId, generation, gitUrl, pushUrl, baseCommit, branch, memberName, memberId, token }) {
+  resolveWorkspaceRoot(customRoot) {
+    if (!customRoot || !String(customRoot).trim()) return path.resolve(this.workspacesDir);
+    const raw = String(customRoot).trim();
+    if (isUnsafeWindowsNetworkOrDevicePath(raw)) {
+      throw new LocalGitError('INVALID_WORKSPACE_ROOT', '不支持使用网络共享路径或设备路径作为任务工作目录。');
+    }
+    const resolved = path.resolve(raw);
+    if (path.parse(resolved).root === resolved) {
+      throw new LocalGitError('INVALID_WORKSPACE_ROOT', '请不要直接选择磁盘根目录（如 C:\\ 或 /），请在其下新建或选择一个子文件夹。');
+    }
+    return resolved;
+  }
+
+  planTaskWorkspace({ projectId, packageId, generation, gitUrl, pushUrl, baseCommit, branch, memberName, memberId, workspaceRoot = null }) {
     if (typeof projectId !== 'string' || !SAFE_ID_RE.test(projectId)) {
       throw new LocalGitError('INVALID_PROJECT_ID', `Hub 返回了不安全的项目标识：${String(projectId)}`);
     }
@@ -183,36 +191,56 @@ export class LocalGit {
     if (!isSafeBranchName(branch)) {
       throw new LocalGitError('INVALID_BRANCH', `Hub 返回的工作分支名不安全：${String(branch)}`);
     }
-    const root = path.resolve(this.workspacesDir);
+    const root = this.resolveWorkspaceRoot(workspaceRoot);
     const parent = path.resolve(root, projectId);
     const workspace = path.resolve(parent, `${packageId}-g${Number(generation)}-${Date.now().toString(36)}`);
     const rootPrefix = `${root}${path.sep}`.toLowerCase();
     if (!parent.toLowerCase().startsWith(rootPrefix) || !workspace.toLowerCase().startsWith(rootPrefix)) {
       throw new LocalGitError('INVALID_WORKSPACE', '拒绝在工作副本根目录之外创建任务目录。');
     }
-    fs.mkdirSync(parent, { recursive: true });
     if (fs.existsSync(workspace)) throw new LocalGitError('WORKSPACE_EXISTS', `工作副本已存在：${workspace}`);
-    await this.run(parent, [
-      'clone', '--no-checkout', '--single-branch', '--branch', 'agentlink/integration', '--no-tags', gitUrl, workspace,
+    return { workspace, workspaceRoot: root, parent, gitUrl, pushUrl, baseCommit, branch, memberName, memberId };
+  }
+
+  async cloneTaskWorkspace(plan, token) {
+    fs.mkdirSync(plan.parent, { recursive: true });
+    await this.run(plan.parent, [
+      'clone', '--no-checkout', '--single-branch', '--branch', 'agentlink/integration', '--no-tags', plan.gitUrl, plan.workspace,
     ], { token, timeoutMs: 300_000 });
-    await this.run(workspace, ['switch', '-c', branch, baseCommit]);
-    const email = `${String(memberId).replace(/[^a-z0-9_-]/g, '') || 'member'}@agentlink.local`;
-    await this.run(workspace, ['config', 'user.name', memberName]);
-    await this.run(workspace, ['config', 'user.email', email]);
-    await this.run(workspace, ['config', 'commit.gpgsign', 'false']);
-    return { workspace, branch, baseCommit, pushUrl };
+    await this.run(plan.workspace, ['switch', '-c', plan.branch, plan.baseCommit]);
+    const email = `${String(plan.memberId).replace(/[^a-z0-9_-]/g, '') || 'member'}@agentlink.local`;
+    await this.run(plan.workspace, ['config', 'user.name', plan.memberName]);
+    await this.run(plan.workspace, ['config', 'user.email', email]);
+    await this.run(plan.workspace, ['config', 'commit.gpgsign', 'false']);
+    return { workspace: plan.workspace, workspaceRoot: plan.workspaceRoot, branch: plan.branch, baseCommit: plan.baseCommit, pushUrl: plan.pushUrl };
+  }
+
+  /**
+   * Clone the read-only hub truth repo without checking out, then create the
+   * exact work branch at the hub-issued base commit. One independent clone per
+   * lease makes local worktree cleanup/recovery trivial.
+   */
+  async createTaskWorkspace({ projectId, packageId, generation, gitUrl, pushUrl, baseCommit, branch, memberName, memberId, token, workspaceRoot = null }) {
+    const plan = this.planTaskWorkspace({ projectId, packageId, generation, gitUrl, pushUrl, baseCommit, branch, memberName, memberId, workspaceRoot });
+    return this.cloneTaskWorkspace(plan, token);
   }
 
   /**
    * Remove a Studio-created task workspace after its work is integrated or its
-   * lease is released. Only directories inside dataDir/workspaces are eligible;
-   * the caller may never pass an arbitrary path.
+   * lease is released. Only subdirectories inside the default or recorded task
+   * workspaceRoot are eligible; the caller may never delete the root itself.
    */
-  async removeWorkspace(workspace) {
+  async removeWorkspace(workspace, allowedRoot = null) {
     const target = path.resolve(String(workspace || ''));
-    const root = path.resolve(this.workspacesDir);
-    const prefix = `${root}${path.sep}`.toLowerCase();
-    if (!target.toLowerCase().startsWith(prefix)) {
+    const roots = [path.resolve(this.workspacesDir)];
+    if (allowedRoot) {
+      try { roots.push(this.resolveWorkspaceRoot(allowedRoot)); } catch { /* ignore invalid */ }
+    }
+    const inAllowedRoot = roots.some((root) => {
+      const prefix = `${root}${path.sep}`.toLowerCase();
+      return target.toLowerCase() !== root.toLowerCase() && target.toLowerCase().startsWith(prefix);
+    });
+    if (!inAllowedRoot) {
       throw new LocalGitError('INVALID_WORKSPACE', `拒绝清理工作区目录之外的路径：${target}`);
     }
     if (!fs.existsSync(target)) return { removed: false, workspace: target };

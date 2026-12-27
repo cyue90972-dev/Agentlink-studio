@@ -13,7 +13,7 @@
 
   window.studio = {
     call: (method, payload) => jsonPost('/api/studio/call', { method, payload }),
-    pickFolder: () => jsonPost('/api/studio/pick-folder', {}),
+    pickFolder: (options) => jsonPost('/api/studio/pick-folder', options || {}),
     async copyText(text) {
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {

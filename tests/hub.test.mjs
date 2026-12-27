@@ -110,7 +110,7 @@ test('Hub: upload, built-in Git HTTP, invite, scoped claim/submit/integrate', as
     assert.equal(bobJoin.status, 200, bobJoin.text);
     assert.equal(bobJoin.json.project.viewerRole, 'member');
     assert.equal((await api('POST', '/api/invites/accept', bob.token, { code: invite.json.invite.inviteCode })).status, 404);
-    assert.equal((await api('POST', `/api/projects/${project.id}/packages`, bob.token, { title: 'No', write: ['x'] })).status, 403);
+    assert.equal((await api('POST', `/api/projects/${project.id}/members`, bob.token, { name: 'Unauthorized Invite' })).status, 403);
 
     // Scope editor -> Hub validates ownership.
     const authPkg = await api('POST', `/api/projects/${project.id}/packages`, owner.token, {

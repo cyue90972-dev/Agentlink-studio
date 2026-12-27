@@ -13,8 +13,8 @@ import { acquireDataDirLock } from '../src/data-dir-lock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_VERSION = (() => {
-  try { return JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version || '0.2.16'; }
-  catch { return '0.2.16'; }
+  try { return JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version || '0.2.17'; }
+  catch { return '0.2.17'; }
 })();
 const STATIC = new Map([
   ['/', ['renderer/index.html', 'text/html; charset=utf-8']],
@@ -128,15 +128,16 @@ export function resolveDefaultDataDir(platform = process.platform, env = process
 }
 
 /** Native OS folder picker (Windows PowerShell, macOS AppleScript, Linux zenity/kdialog); env override is for automated tests. */
-async function pickFolderNative() {
+async function pickFolderNative({ title = '选择文件夹（支持在弹窗内新建文件夹）' } = {}) {
   if (process.env.AGENTLINK_STUDIO_PICK_FOLDER) return { canceled: false, path: path.resolve(process.env.AGENTLINK_STUDIO_PICK_FOLDER) };
+  const safeTitle = String(title || '选择文件夹').replace(/["'`$]/g, '').slice(0, 120);
   if (process.platform === 'win32') {
     const script = [
       "$ErrorActionPreference='Stop'",
       'Add-Type -AssemblyName System.Windows.Forms',
       "$d=New-Object System.Windows.Forms.FolderBrowserDialog",
-      "$d.Description='选择要上传到 AgentLink 的项目文件夹'",
-      '$d.ShowNewFolderButton=$false',
+      `$d.Description='${safeTitle}'`,
+      '$d.ShowNewFolderButton=$true',
       '$r=$d.ShowDialog()',
       "if($r -eq [System.Windows.Forms.DialogResult]::OK){[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($d.SelectedPath))}",
     ].join('; ');
@@ -148,7 +149,7 @@ async function pickFolderNative() {
     catch { throw Object.assign(new Error('文件夹选择器返回了无法解析的路径。'), { code: 'PICKER_FAILED' }); }
   }
   if (process.platform === 'darwin') {
-    const script = 'POSIX path of (choose folder with prompt "选择要上传到 AgentLink 的项目文件夹")';
+    const script = `POSIX path of (choose folder with prompt "${safeTitle}")`;
     const result = await spawnCaptureAsync('osascript', ['-e', script], { timeoutMs: 600_000 });
     const stderr = String(result.stderr || '');
     if (result.status !== 0 && (/User canceled/i.test(stderr) || /-128/.test(stderr))) return { canceled: true };
@@ -157,7 +158,7 @@ async function pickFolderNative() {
     return chosen ? { canceled: false, path: chosen } : { canceled: true };
   }
   for (const [cmd, args] of [
-    ['zenity', ['--file-selection', '--directory', '--title=选择要上传到 AgentLink 的项目文件夹']],
+    ['zenity', ['--file-selection', '--directory', `--title=${safeTitle}`]],
     ['kdialog', ['--getexistingdirectory', os.homedir()]],
   ]) {
     const result = await spawnCaptureAsync(cmd, args, { timeoutMs: 600_000 });
@@ -261,7 +262,8 @@ export async function createStudioWebServer({ dataDir, port = 8790, host = '127.
       }
       if (req.method === 'POST' && pathname === '/api/studio/pick-folder') {
         requireJsonContentType(req);
-        try { return sendJson(res, 200, await pickFolderNative()); }
+        const body = await readJson(req);
+        try { return sendJson(res, 200, await pickFolderNative({ title: body?.title })); }
         catch (error) { return sendJson(res, 500, { canceled: true, error: { code: error.code || 'PICKER_FAILED', message: error.message } }); }
       }
       if (req.method === 'POST' && pathname === '/api/studio/start-local-hub') {

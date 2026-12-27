@@ -215,7 +215,7 @@ function renderSidebar() {
   const hubConnected = hub?.connected === true;
   if (hubEl) hubEl.innerHTML = `<div class="tele-row"><span class="tele-label"><i class="pulse-dot cyan"></i>HUB UPLINK</span><span class="tele-state ${hubConnected ? 'good' : 'warn'}">${hubConnected ? 'STABLE' : 'OFFLINE'}</span></div><div class="tele-name" title="${esc(hub?.url || hub?.error?.message || '')}"><span>${esc(String(hub?.url || 'Hub 未连接').replace(/^https?:\/\//, ''))}</span><span class="mono tele-latency">${hubConnected ? 'ONLINE' : 'OFFLINE'}</span></div>`;
 
-  // V6 Sidebar badges & recent projects quick-jump list
+  // V7 Sidebar: workspace folder bar + Antigravity-style Project -> My Tasks tree
   const projects = boot.projects || [];
   const countEl = document.getElementById('nav-project-count');
   if (countEl) countEl.textContent = String(projects.length);
@@ -227,16 +227,104 @@ function renderSidebar() {
   }
   const sideList = document.getElementById('sidebar-projects');
   if (sideList) {
+    const wsRoot = profile?.workspaceRoot || '';
+    const wsLabel = wsRoot ? basenameOfPath(wsRoot) : '默认目录（点击换盘/新建）';
+    const wsBar = `<button class="side-ws-bar" type="button" data-action="pick-workspace-root" title="任务制作存放目录：${esc(wsRoot || boot.defaultWorkspacesDir || '默认 C 盘数据目录')}（点击切换或新建文件夹）">${icon('folder', 12)}<span>${esc(wsLabel)}</span></button>`;
+
+    const tasksByProject = new Map();
+    const pushTask = (pid, item) => {
+      if (!tasksByProject.has(pid)) tasksByProject.set(pid, new Map());
+      tasksByProject.get(pid).set(item.packageId, item);
+    };
+    for (const r of (boot.sidebarTasks || [])) {
+      pushTask(r.projectId, {
+        projectId: r.projectId, packageId: r.packageId,
+        title: r.title || r.packageId, status: r.status || 'running',
+        workspace: r.workspace || '', startedAt: r.startedAt || '',
+      });
+    }
+    for (const r of Object.values(state.runs || {})) {
+      if (!r?.projectId || !r?.packageId) continue;
+      pushTask(r.projectId, {
+        projectId: r.projectId, packageId: r.packageId,
+        title: r.title || findPackage(r.packageId)?.title || r.packageId,
+        status: r.status || 'running', workspace: r.workspace || '', startedAt: r.startedAt || '',
+      });
+    }
+    if (state.project?.id && Array.isArray(state.project.packages)) {
+      const meId = state.project.viewerMemberId;
+      for (const pkg of state.project.packages) {
+        const isMine = pkg.owner === meId || pkg.lease?.memberId === meId || Boolean(state.runs[`${state.project.id}:${pkg.id}`]);
+        if (!isMine) continue;
+        const localRun = state.runs[`${state.project.id}:${pkg.id}`];
+        const status = localRun?.status || (pkg.state === 'integrated' ? 'integrated' : (pkg.state === 'submitted' ? 'success' : (pkg.state === 'claimed' ? 'running' : 'idle')));
+        pushTask(state.project.id, {
+          projectId: state.project.id, packageId: pkg.id,
+          title: pkg.title || pkg.id, status,
+          workspace: localRun?.workspace || '', startedAt: localRun?.startedAt || '',
+        });
+      }
+    }
+
+    const shortTaskStatus = (s) => ({
+      starting: { cls: 'is-running', text: '准备中' },
+      running: { cls: 'is-running', text: 'RUN' },
+      verifying: { cls: 'is-running', text: '验收中' },
+      success: { cls: 'is-success', text: '已提交' },
+      integrated: { cls: 'is-success', text: '已集成' },
+      failed: { cls: 'is-error', text: '失败' },
+      timed_out: { cls: 'is-error', text: '超时' },
+      cancelled: { cls: '', text: '已取消' },
+      idle: { cls: '', text: '待认领' },
+    }[s] || { cls: '', text: '' });
+
     const sorted = projects.slice().sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-    sideList.innerHTML = sorted.length
+    const groupsHtml = sorted.length
       ? sorted.map((p) => {
           const st = v5ProjectStats(p);
           const isActive = state.view === 'project' && state.project?.id === p.id;
-          return `<button class="side-prj-item ${isActive ? 'is-active' : ''}" type="button" data-action="open-project" data-id="${esc(p.id)}" title="${esc(p.name)}"><span class="side-prj-name">${esc(p.name)}</span><span class="side-prj-stat ${st.running ? 'is-running' : ''}">${st.integrated}/${st.total}</span></button>`;
+          const myTasks = tasksByProject.has(p.id) ? [...tasksByProject.get(p.id).values()] : [];
+          const tasksHtml = myTasks.length
+            ? `<div class="side-prj-tasks">${myTasks.slice(0, 8).map((t) => {
+                const badge = shortTaskStatus(t.status);
+                const selected = state.drawerOpen && state.project?.id === p.id && state.drawerPkg === t.packageId;
+                return `<button class="side-task-item ${selected ? 'is-selected' : ''}" type="button" data-action="open-sidebar-task" data-project-id="${esc(p.id)}" data-package-id="${esc(t.packageId)}" title="${esc(t.title)}${t.workspace ? `\n目录：${t.workspace}` : ''}"><span class="side-task-dot ${badge.cls}"></span><span class="side-task-title">${esc(t.title)}</span><span class="side-task-meta">${esc(badge.text)}</span></button>`;
+              }).join('')}</div>`
+            : '';
+          return `<div class="side-prj-group">
+            <button class="side-prj-item ${isActive ? 'is-active' : ''}" type="button" data-action="open-project" data-id="${esc(p.id)}" title="${esc(p.name)}"><span class="side-prj-ico">${icon('folder', 12)}</span><span class="side-prj-name">${esc(p.name)}</span><span class="side-prj-stat ${st.running ? 'is-running' : ''}">${st.integrated}/${st.total}</span></button>
+            ${tasksHtml}
+          </div>`;
         }).join('')
       : '<div class="side-prj-empty">暂无项目</div>';
+    sideList.innerHTML = wsBar + groupsHtml;
   }
   syncHeroFieldNodes();
+  ensureAutoReconnect();
+}
+
+let autoReconnectTimer = null;
+function ensureAutoReconnect() {
+  const disconnected = state.boot?.hub?.connected === false && state.boot?.hub?.reachable !== true;
+  if (!disconnected) {
+    if (autoReconnectTimer) { clearInterval(autoReconnectTimer); autoReconnectTimer = null; }
+    return;
+  }
+  if (autoReconnectTimer) return;
+  autoReconnectTimer = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const next = await api('bootstrap');
+      if (next?.hub?.connected) {
+        state.boot = next;
+        clearInterval(autoReconnectTimer);
+        autoReconnectTimer = null;
+        renderSidebar();
+        renderView();
+        toast('Hub 连接已自动恢复。', 'success', 2600);
+      }
+    } catch { /* retry next tick */ }
+  }, 8000);
 }
 
 function syncHeroFieldNodes() {
@@ -522,6 +610,7 @@ function taskCard(project, pkg) {
   const permissions = project.permissions || {};
   const canClaim = permissions.claim ?? true;
   const canManagePackages = permissions.managePackages ?? project.canManage;
+  const canCreatePackage = permissions.createPackage ?? canManagePackages;
   const canIntegrate = permissions.integrate ?? project.canManage;
   const run = state.runs[`${project.id}:${pkg.id}`];
   const isActiveRun = run && ['starting', 'running', 'verifying'].includes(run.status);
@@ -626,6 +715,7 @@ function renderProject() {
   const viewer = memberById(project, project.viewerMemberId);
   const permissions = project.permissions || {};
   const canManagePackages = permissions.managePackages ?? project.canManage;
+  const canCreatePackage = permissions.createPackage ?? canManagePackages;
   const total = project.packages.length;
   const done = project.packages.filter((pkg) => pkg.state === 'integrated').length;
   const bootIndex = Math.max(0, (state.boot?.projects || []).findIndex((p) => p.id === project.id));
@@ -680,7 +770,11 @@ function renderProject() {
     allFoldBtn.textContent = allFolded ? '全部展开' : '全部折叠';
   }
   const newPkgBtn = document.getElementById('btn-new-package');
-  if (newPkgBtn) newPkgBtn.classList.toggle('hidden', !canManagePackages);
+  if (newPkgBtn) {
+    newPkgBtn.classList.toggle('hidden', !canCreatePackage);
+    const labelNode = newPkgBtn.querySelector('span');
+    if (labelNode) labelNode.textContent = canManagePackages ? '新建工作包' : '申请新任务';
+  }
   document.querySelector('#view-workspace .ws-actions')?.classList.remove('hidden');
 
   // V6 Workspace sub-view tabs (Kanban / Scope Map)
@@ -795,7 +889,7 @@ function renderScopeMap() {
   const hits = q ? entries.filter((e) => e.path.toLowerCase().includes(q)) : entries;
   const shown = hits.slice(0, 300);
   const stateLabels = { idle: '待认领', claimed: '进行中', submitted: '待验收', integrated: '已集成' };
-  const canManage = project.permissions?.managePackages ?? project.canManage;
+  const canCreate = project.permissions?.createPackage ?? project.permissions?.managePackages ?? project.canManage;
   if (!shown.length) {
     host.innerHTML = '<div class="tree-truncated">没有匹配的文件或目录。</div>';
     return;
@@ -805,15 +899,15 @@ function renderScopeMap() {
     const isOccupied = owner && owner.state !== 'integrated';
     const candidate = entry.kind === 'dir' ? `${entry.path}/` : entry.path;
     const ownerMember = owner ? memberName(project, owner.owner) : '';
-    const clickable = canManage && !isOccupied;
-    return `<div class="scopemap-row ${clickable ? 'is-free' : ''}" style="--depth:${entry.depth}" ${clickable ? `data-action="new-package-scope" data-scope="${esc(candidate)}" title="点击以 ${esc(candidate)} 为范围新建工作包"` : ''}>
+    const clickable = canCreate && !isOccupied;
+    return `<div class="scopemap-row ${clickable ? 'is-free' : ''}" style="--depth:${entry.depth}" ${clickable ? `data-action="new-package-scope" data-scope="${esc(candidate)}" title="点击以 ${esc(candidate)} 为范围新建/申请任务"` : ''}>
       <div class="scopemap-path">
         <span class="tree-ico ${entry.kind}">${icon(entry.kind === 'dir' ? 'folder' : 'file', 13)}</span>
         <span>${esc(entry.name)}${entry.kind === 'dir' ? '/' : ''}</span>
       </div>
       ${owner
         ? `<span class="scopemap-badge ${esc(owner.state)}">#${esc(owner.id)} · ${esc(ownerMember)} · ${stateLabels[owner.state] || owner.state}</span>`
-        : `<span class="scopemap-badge free">${canManage ? '空闲 · 点击划域' : '空闲'}</span>`}
+        : `<span class="scopemap-badge free">${canCreate ? '空闲 · 点击划域' : '空闲'}</span>`}
     </div>`;
   }).join('') + (hits.length > shown.length ? `<div class="tree-truncated">已显示前 ${shown.length} / ${hits.length} 项，输入关键词可快速过滤。</div>` : '');
 }
@@ -913,17 +1007,19 @@ async function loadProject(projectId, { silent = false } = {}) {
     renderView();
     // Load tree in background; the scope modal needs it before opening.
     void loadTreeFor(projectId);
-    // Recover per-run log snapshots for claimed packages.
+    // Recover per-run log snapshots for claimed packages in parallel.
     if (!silent) {
-      for (const pkg of state.project.packages) {
-        if (pkg.state === 'claimed' && pkg.lease?.memberId === state.project.viewerMemberId) {
+      const myClaimed = state.project.packages.filter((pkg) => pkg.state === 'claimed' && pkg.lease?.memberId === state.project.viewerMemberId);
+      if (myClaimed.length) {
+        let updated = false;
+        await Promise.all(myClaimed.map(async (pkg) => {
           try {
             const got = await api('getRun', { projectId, packageId: pkg.id });
-            if (got.run) state.runs[got.run.key] = got.run;
+            if (got.run) { state.runs[got.run.key] = got.run; updated = true; }
           } catch { /* optional recovery */ }
-        }
+        }));
+        if (updated) renderView();
       }
-      renderView();
     }
   } catch (error) {
     if (seq !== state.projectSeq) return;
@@ -959,21 +1055,72 @@ async function refreshCurrent() {
   else { await refreshBootSilently(); renderView(); }
 }
 
-async function startTaskFlow(packageId) {
+async function executeStartTask(packageId, { workspaceDir = '', saveWorkspaceRoot = false } = {}) {
   const project = state.project; if (!project) return;
   const key = `start:${packageId}`; if (state.busy.has(key)) return;
   state.busy.add(key);
   try {
-    const result = await api('startTask', { projectId: project.id, packageId });
+    const result = await api('startTask', { projectId: project.id, packageId, workspaceDir, saveWorkspaceRoot });
     state.runs[result.run.key] = result.run;
-    state.drawerOpen = true; state.drawerPkg = packageId; renderRunDrawer();
-    const refreshed = await api('getProject', { projectId: project.id });
-    state.project = refreshed.project;
+    if (result.project) state.project = result.project;
+    if (saveWorkspaceRoot && workspaceDir && state.boot?.profile) {
+      state.boot.profile.workspaceRoot = workspaceDir;
+    }
+    state.drawerOpen = true; state.drawerPkg = packageId;
+    renderSidebar();
     renderView();
-    toast(`已认领工作包，正在把任务派给本机 ${state.boot?.agent?.label || 'Agent'}…`, 'success');
+    renderRunDrawer();
+    toast(`已认领工作包，正在 Turbo 模式自动派发给本机 ${state.boot?.agent?.label || 'Agent'}…`, 'success');
   } catch (error) {
     toast(`无法派发任务：${errorLabel(error)}`, 'error', 6500);
   } finally { state.busy.delete(key); }
+}
+
+function openDispatchModal(packageId) {
+  const project = state.project; if (!project) return;
+  const pkg = findPackage(packageId); if (!pkg) return;
+  const defaultDir = state.boot?.profile?.workspaceRoot || '';
+  const fallbackHint = state.boot?.defaultWorkspacesDir || '应用数据目录/workspaces';
+  const safetyMode = state.boot?.profile?.safetyMode || 'turbo';
+  const modal = setModal(`
+    <div class="modal-head"><div class="modal-title"><h2>领取并自动派发任务</h2><p>${esc(pkg.title)} · 可自选非 C 盘目录或在弹窗内新建文件夹存放工作副本。</p></div>${modalCloseButton()}</div>
+    <div class="modal-body">
+      <div class="field"><label for="dp-dir">任务制作目录（工作副本存放位置）</label>
+        <div class="folder-picker"><input class="input folder-path" id="dp-dir" value="${esc(defaultDir)}" placeholder="留空使用默认目录（${esc(fallbackHint)}）" autocomplete="off" spellcheck="false" /><button class="btn ghost" id="dp-pick" type="button">${icon('folder', 15)} 选择 / 新建文件夹</button></div>
+        <div class="hint">将在所选目录下自动创建独立任务子目录，任务集成或取消后仅清理该子目录，不影响目录内其他文件。</div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:6px 0 12px;cursor:pointer"><input type="checkbox" id="dp-remember" checked /> 记住为以后领取任务的默认制作目录</label>
+      <div class="info-box">
+        <strong>安全模式：</strong>${safetyMode === 'turbo' ? 'Turbo（自动批准工作区读写与命令）' : '标准写权限（workspace-write）'} · <strong>写范围：</strong>${esc((pkg.write || []).join(', ') || '未指定')}
+      </div>
+      <div class="form-error hidden" id="dp-error"></div>
+    </div>
+    <div class="modal-foot"><button class="btn ghost" type="button" data-modal-close>取消</button><button class="btn primary" id="dp-go" type="button">${icon('play', 14)} 立即领取并自动派发</button></div>
+  `);
+  const dirEl = modal.querySelector('#dp-dir');
+  const rememberEl = modal.querySelector('#dp-remember');
+  const pickEl = modal.querySelector('#dp-pick');
+  const goEl = modal.querySelector('#dp-go');
+  const errEl = modal.querySelector('#dp-error');
+  pickEl.addEventListener('click', async () => {
+    try {
+      const picked = await window.studio.pickFolder({ title: '选择或新建任务制作文件夹（建议放在 D/E 盘）' });
+      if (picked && !picked.canceled && picked.path) dirEl.value = picked.path;
+    } catch (error) {
+      errEl.textContent = errorLabel(error); errEl.classList.remove('hidden');
+    }
+  });
+  goEl.addEventListener('click', async () => {
+    const workspaceDir = dirEl.value.trim();
+    const saveWorkspaceRoot = Boolean(rememberEl.checked && workspaceDir);
+    goEl.disabled = true; goEl.innerHTML = `${icon('refresh', 14)} 正在认领…`;
+    closeModal();
+    await executeStartTask(packageId, { workspaceDir, saveWorkspaceRoot });
+  });
+}
+
+async function startTaskFlow(packageId) {
+  openDispatchModal(packageId);
 }
 
 async function integrateFlow(packageId) {
@@ -1034,9 +1181,8 @@ async function retryTaskFlow(packageId) {
   const key = `retry:${packageId}`; if (state.busy.has(key)) return;
   state.busy.add(key);
   try {
-    await api('releaseTask', { projectId: project.id, packageId });
-    const refreshed = await api('getProject', { projectId: project.id });
-    state.project = refreshed.project;
+    const released = await api('releaseTask', { projectId: project.id, packageId });
+    if (released?.project) state.project = released.project;
     delete state.runs[`${project.id}:${packageId}`];
     if (state.drawerPkg === packageId) closeDrawer();
     renderView();
@@ -1148,13 +1294,61 @@ function fmtRunElapsed(start, end) {
   return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 }
 
+function findDrawerRun(packageId = state.drawerPkg) {
+  if (!packageId || !state.project?.id) return null;
+  return state.runs[`${state.project.id}:${packageId}`]
+    || (state.boot?.sidebarTasks || []).find((t) => t.projectId === state.project.id && t.packageId === packageId)
+    || null;
+}
+
 function renderRunDrawer() {
   if (!state.drawerOpen || !state.drawerPkg) { closeDrawer(); return; }
-  const run = state.runs[`${state.project?.id}:${state.drawerPkg}`];
-  if (!run) { closeDrawer(); return; }
   const pkg = findPackage(state.drawerPkg);
+  const run = findDrawerRun(state.drawerPkg);
+  if (!run && !pkg) { closeDrawer(); return; }
   const project = state.project;
-  const title = pkg?.title || state.drawerPkg;
+  const title = pkg?.title || run?.title || state.drawerPkg;
+  const scopes = (pkg?.write?.length ? pkg.write : run?.write) || [];
+  const desc = pkg?.description || run?.description || '';
+  const guidance = pkg?.guidance || run?.guidance || '';
+  const workspacePath = run?.workspace || '';
+  const taskDetailCard = `
+    <div class="drawer-task-spec">
+      <div class="drawer-task-spec-row">
+        <span class="drawer-task-spec-label">TASK BRIEF · 任务详细内容</span>
+        <div>${esc(desc || '暂无任务描述。')}</div>
+      </div>
+      ${guidance ? `<div class="drawer-task-spec-row"><span class="drawer-task-spec-label">GUIDANCE · 补充指导</span><div>${esc(guidance)}</div></div>` : ''}
+      ${scopes.length ? `<div class="drawer-task-spec-row"><span class="drawer-task-spec-label">WRITE SCOPES · 写入范围</span><div class="drawer-task-scopes">${scopes.map((s) => `<span class="drawer-task-scope">${esc(s)}</span>`).join('')}</div></div>` : ''}
+      ${workspacePath ? `<div class="drawer-task-spec-row"><span class="drawer-task-spec-label">WORKSPACE FOLDER · 本机制作目录</span><div class="drawer-task-ws"><span>${esc(workspacePath)}</span></div></div>` : ''}
+    </div>`;
+  if (!run) {
+    const canClaim = (project?.permissions?.claim ?? true) && pkg?.state === 'idle';
+    runDrawer.innerHTML = `
+      <div class="drawer-topline">
+        <div class="drawer-kicker">TASK DOSSIER <i>/</i> ${esc(pkg.id)}</div>
+        <div class="drawer-head-actions"><button class="drawer-close" type="button" data-drawer-close aria-label="关闭任务详情">${icon('x', 16)}</button></div>
+      </div>
+      <div class="drawer-main">
+        <div>
+          <h2 class="drawer-title">${esc(title)}</h2>
+          <div class="drawer-meta" style="margin-top:7px">
+            <span class="drawer-tag">${v5('archive')}${esc(pkg.id)}</span>
+            <span class="drawer-tag">${esc({ idle: '待认领', claimed: '进行中', submitted: '待验收', integrated: '已集成' }[pkg.state] || pkg.state)}</span>
+            <span class="drawer-tag">TURBO</span>
+          </div>
+        </div>
+        ${taskDetailCard}
+      </div>
+      <footer class="drawer-foot">
+        <span class="foot-spacer"></span>
+        ${canClaim ? `<button class="btn btn-signal btn-sm" type="button" data-drawer-dispatch="${esc(pkg.id)}">${icon('play', 13)} 选目录并自动派发</button>` : ''}
+        <button class="btn btn-ghost-dark btn-sm" type="button" data-drawer-close>收起</button>
+      </footer>`;
+    runDrawer.classList.add('open'); runDrawer.setAttribute('aria-hidden', 'false');
+    drawerLayer.classList.add('open'); drawerLayer.setAttribute('aria-hidden', 'false');
+    return;
+  }
   const statusMap = {
     starting: { label: '准备中', cls: '', glyph: '<i class="live-dot"></i>' },
     running: { label: 'Agent 执行中', cls: '', glyph: '<i class="live-dot"></i>' },
@@ -1244,6 +1438,7 @@ function renderRunDrawer() {
         </div>
       </div>
       <div class="phase-rail" aria-label="执行阶段">${phaseHtml}</div>
+      ${taskDetailCard}
       <div class="drawer-telemetry">
         <div class="tele-metric"><span>ELAPSED / 用时</span><b id="drawer-elapsed-value">${elapsed}</b></div>
         <div class="tele-metric"><span>CHANGED / 改动文件</span><b>${esc(String(changed))}</b>${changed !== '—' ? '<small>files</small>' : ''}</div>
@@ -1279,6 +1474,13 @@ function renderRunDrawer() {
 drawerLayer.addEventListener('click', async (event) => {
   if (event.target.closest('[data-drawer-close]')) { closeDrawer(); return; }
   if (event.target.classList?.contains('drawer-scrim')) { closeDrawer(); return; }
+  const dispatchBtn = event.target.closest('[data-drawer-dispatch]');
+  if (dispatchBtn) {
+    const pkgId = dispatchBtn.dataset.drawerDispatch;
+    closeDrawer();
+    if (pkgId) openDispatchModal(pkgId);
+    return;
+  }
   const logFilterBtn = event.target.closest('[data-log-filter]');
   if (logFilterBtn) { state.drawerLogFilter = logFilterBtn.dataset.logFilter || 'all'; renderRunDrawer(); return; }
   const integrate = event.target.closest('[data-action="drawer-integrate"]');
@@ -1292,7 +1494,7 @@ drawerLayer.addEventListener('click', async (event) => {
     return;
   }
   if (event.target.closest('[data-drawer-show]')) {
-    const run = state.runs[`${state.project?.id}:${state.drawerPkg}`];
+    const run = findDrawerRun();
     if (run?.workspace && !run.workspaceCleaned) {
       const res = await window.studio.showItemInFolder(run.workspace);
       if (res && res.ok === false) toast(`无法打开目录：${run.workspace}`, 'error');
@@ -1300,7 +1502,7 @@ drawerLayer.addEventListener('click', async (event) => {
     return;
   }
   if (event.target.closest('[data-drawer-copy]')) {
-    const run = state.runs[`${state.project?.id}:${state.drawerPkg}`];
+    const run = findDrawerRun();
     if (!run) return;
     const text = (run.logs || []).map((entry) => {
       const label = entry.kind === 'tool' ? `工具${entry.status ? ` ${entry.status}` : ''}` : ({ agent: 'Agent', error: '错误', success: '成功', info: '信息' }[entry.kind] || entry.kind);
@@ -1325,9 +1527,12 @@ function handleStudioEvent(event) {
     if (state.view === 'project' && state.project?.id === run.projectId) {
       if (!previous || previous.status !== run.status) {
         const scrollTop = mainScroll.scrollTop;
+        renderSidebar();
         renderView();
         mainScroll.scrollTop = scrollTop;
       }
+    } else if (!previous || previous.status !== run.status) {
+      renderSidebar();
     }
   } else if (event.type === 'project-updated') {
     if (state.view === 'project' && state.project?.id === event.projectId) {
@@ -1502,6 +1707,16 @@ function openSettingsModal() {
           <div class="field"><label for="set-timeout">单次运行超时（分钟）</label><input class="input" id="set-timeout" type="number" min="0" max="10080" step="1" value="${Math.max(0, Math.round((boot.profile.runTimeoutSeconds ?? 1800) / 60))}" /><div class="hint">超时自动停止并释放认领；0 表示不限。</div></div>
           <div class="field"><label for="set-concurrency">本机并发上限</label><input class="input" id="set-concurrency" type="number" min="1" max="5" step="1" value="${Math.min(5, Math.max(1, Number(boot.profile.maxConcurrentRuns) || 1))}" /><div class="hint">同时运行任务数（1~5，默认 1）。</div></div>
         </div>
+        <div class="field"><label for="set-workspace-root">默认任务制作目录（工作副本路径，可避开 C 盘）</label>
+          <div class="folder-picker"><input class="input folder-path" id="set-workspace-root" value="${esc(boot.profile.workspaceRoot || '')}" placeholder="留空使用默认目录（${esc(boot.defaultWorkspacesDir || '')}）" autocomplete="off" spellcheck="false" /><button class="btn ghost small" id="set-workspace-pick" type="button">${icon('folder', 14)} 选择 / 新建</button></div>
+          <div class="hint">领取任务时会在此目录下创建独立任务子目录，避免占用 C 盘系统空间。</div>
+        </div>
+        <div class="field"><label for="set-safety">自动派发安全模式</label>
+          <select class="select" id="set-safety">
+            <option value="turbo" ${(boot.profile.safetyMode || 'turbo') === 'turbo' ? 'selected' : ''}>Turbo（推荐：自动批准工作区读写与命令，减少中断）</option>
+            <option value="workspace-write" ${boot.profile.safetyMode === 'workspace-write' ? 'selected' : ''}>标准写权限（workspace-write）</option>
+          </select>
+        </div>
       </div>
 
       <div class="settings-group">
@@ -1627,8 +1842,20 @@ function openSettingsModal() {
     if (!info) { harnessNoteEl.textContent = ''; return; }
     harnessNoteEl.textContent = `${info.name}：${info.available ? `${info.message}。` : ''}${info.loginHint || ''}`;
   });
+  const wsPickBtn = modal.querySelector('#set-workspace-pick');
+  const wsInputEl = modal.querySelector('#set-workspace-root');
+  if (wsPickBtn && wsInputEl) {
+    wsPickBtn.addEventListener('click', async () => {
+      try {
+        const picked = await window.studio.pickFolder({ title: '选择或新建默认任务制作文件夹（建议非 C 盘）' });
+        if (picked && !picked.canceled && picked.path) wsInputEl.value = picked.path;
+      } catch (error) { setError(errorLabel(error)); }
+    });
+  }
   saveEl.addEventListener('click', async () => {
     const name = modal.querySelector('#set-name').value.trim(); const hubUrl = modal.querySelector('#set-hub').value.trim(); const harness = harnessEl.value;
+    const workspaceRoot = wsInputEl ? wsInputEl.value.trim() : '';
+    const safetyMode = modal.querySelector('#set-safety')?.value || 'turbo';
     if (!name) { setError('名字不能为空。'); return; }
     const timeoutMinutes = Number(modal.querySelector('#set-timeout').value);
     if (!Number.isFinite(timeoutMinutes) || timeoutMinutes < 0 || timeoutMinutes > 10080) { setError('超时时间必须在 0 到 10080 分钟之间。'); return; }
@@ -1639,7 +1866,7 @@ function openSettingsModal() {
     try {
       const oldHubUrl = state.boot?.profile?.hubUrl;
       const activeProjectId = state.view === 'project' ? state.project?.id : null;
-      const result = await api('updateProfile', { name, hubUrl, harness, runTimeoutSeconds, maxConcurrentRuns });
+      const result = await api('updateProfile', { name, hubUrl, harness, runTimeoutSeconds, maxConcurrentRuns, workspaceRoot, safetyMode });
       const hubChanged = oldHubUrl !== result.profile?.hubUrl;
       state.boot = result; closeModal();
       if (hubChanged || !activeProjectId) {
@@ -2116,6 +2343,31 @@ document.addEventListener('click', (event) => {
   else if (action === 'invite' || action === 'open-invite') { if (state.boot) openInviteModal(); else toast('正在连接 Hub，请稍候…', 'info'); }
   else if (action === 'open-command') openCommandPalette();
   else if (action === 'open-project') { void openProject(actionEl.dataset.id); }
+  else if (action === 'open-sidebar-task') {
+    const pid = actionEl.dataset.projectId;
+    const pkgId = actionEl.dataset.packageId;
+    if (pid && pkgId) {
+      void (async () => {
+        if (state.view !== 'project' || state.project?.id !== pid) await openProject(pid);
+        openRunDrawer(pkgId);
+        renderSidebar();
+      })();
+    }
+  }
+  else if (action === 'pick-workspace-root') {
+    void (async () => {
+      try {
+        const picked = await window.studio.pickFolder({ title: '选择或新建默认任务制作文件夹（建议非 C 盘）' });
+        if (!picked || picked.canceled || !picked.path) return;
+        const result = await api('updateProfile', { workspaceRoot: picked.path });
+        state.boot = result;
+        renderSidebar();
+        toast(`默认任务制作目录已设为：${picked.path}`, 'success', 4200);
+      } catch (error) {
+        toast(`设置目录失败：${errorLabel(error)}`, 'error', 5000);
+      }
+    })();
+  }
   else if (action === 'new-project') { if (state.boot) void openProjectModal(); else toast('正在连接 Hub，请稍候…', 'info'); }
   else if (action === 'toggle-theme') toggleThemeMode();
   else if (action === 'toggle-motion') toggleMotionMode();

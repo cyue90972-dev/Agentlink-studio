@@ -1,6 +1,6 @@
 {
   "name": "agentlink-mvp",
-  "version": "0.2.16",
+  "version": "0.2.17",
   "private": true,
   "description": "AgentLink Studio: upload a Git project, draw write scopes on a file tree, dispatch work packages to a local DSH agent, verify and integrate through a Hub, and sync the result back to the uploader's local folder.",
   "type": "module",

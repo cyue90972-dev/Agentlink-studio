@@ -39,7 +39,7 @@ test('project role matrix, member management, transfer and active-lease guards',
     await gitOk(repo, ['commit', '-m', 'initial role fixture']);
 
     assert.deepEqual([...PROJECT_ROLES], ['owner', 'admin', 'reviewer', 'member', 'viewer']);
-    assert.deepEqual(projectRolePermissions('owner'), { managePackages: true, manageMembers: true, integrate: true, claim: true, transferOwnership: true });
+    assert.deepEqual(projectRolePermissions('owner'), { managePackages: true, createPackage: true, manageMembers: true, integrate: true, claim: true, transferOwnership: true });
     assert.equal(projectRolePermissions('viewer').claim, false);
 
     server = await createHubServer({ dataDir: path.join(root, 'hub-data'), host: '127.0.0.1', port: 0, quiet: true, allowOpenRegistration: true });
@@ -90,25 +90,26 @@ test('project role matrix, member management, transfer and active-lease guards',
 
     const view = async (token) => (await api('GET', projectPath, token)).json.project;
     const ownerView = await view(owner.token);
-    assert.deepEqual(ownerView.permissions, { managePackages: true, manageMembers: true, integrate: true, claim: true, transferOwnership: true });
+    assert.deepEqual(ownerView.permissions, { managePackages: true, createPackage: true, manageMembers: true, integrate: true, claim: true, transferOwnership: true });
     assert.equal(ownerView.canManage, true);
     const adminView = await view(bob.token);
-    assert.deepEqual(adminView.permissions, { managePackages: true, manageMembers: true, integrate: true, claim: true, transferOwnership: false });
+    assert.deepEqual(adminView.permissions, { managePackages: true, createPackage: true, manageMembers: true, integrate: true, claim: true, transferOwnership: false });
     assert.equal(adminView.viewerRole, 'admin');
     assert.equal(adminView.canManage, true);
-    assert.deepEqual((await view(carol.token)).permissions, { managePackages: false, manageMembers: false, integrate: true, claim: false, transferOwnership: false });
-    assert.deepEqual((await view(dave.token)).permissions, { managePackages: false, manageMembers: false, integrate: false, claim: true, transferOwnership: false });
-    assert.deepEqual((await view(eve.token)).permissions, { managePackages: false, manageMembers: false, integrate: false, claim: false, transferOwnership: false });
+    assert.deepEqual((await view(carol.token)).permissions, { managePackages: false, createPackage: false, manageMembers: false, integrate: true, claim: false, transferOwnership: false });
+    assert.deepEqual((await view(dave.token)).permissions, { managePackages: false, createPackage: true, manageMembers: false, integrate: false, claim: true, transferOwnership: false });
+    assert.deepEqual((await view(eve.token)).permissions, { managePackages: false, createPackage: false, manageMembers: false, integrate: false, claim: false, transferOwnership: false });
 
     const p1res = await api('POST', `${projectPath}/packages`, owner.token, { title: 'Role Gate One', description: 'role gate', owner: memberId, write: ['src/a.txt'], acceptance: [] });
     assert.equal(p1res.status, 200, p1res.text);
     const p1 = p1res.json.project.packages.find((p) => p.title === 'Role Gate One');
     assert.equal((await api('PATCH', `${projectPath}/packages/${p1.id}`, bob.token, { description: 'admin edit' })).status, 200);
     assert.equal((await api('PATCH', `${projectPath}/packages/${p1.id}`, carol.token, { description: 'reviewer no' })).status, 403);
+    assert.equal((await api('PATCH', `${projectPath}/packages/${p1.id}`, dave.token, { description: 'member cannot edit others' })).status, 403);
     assert.equal((await api('PATCH', `${projectPath}/packages/${p1.id}`, eve.token, { description: 'viewer no' })).status, 403);
     assert.equal((await api('POST', `${projectPath}/packages`, carol.token, { title: 'Carol cannot create', write: ['src/b.txt'] })).status, 403);
-    assert.equal((await api('POST', `${projectPath}/packages`, dave.token, { title: 'Dave cannot create', write: ['src/b.txt'] })).status, 403);
-    const p2res = await api('POST', `${projectPath}/packages`, bob.token, { title: 'Role Gate Two', description: 'admin-created', write: ['src/b.txt'], acceptance: [] });
+    assert.equal((await api('POST', `${projectPath}/packages`, eve.token, { title: 'Eve cannot create', write: ['src/b.txt'] })).status, 403);
+    const p2res = await api('POST', `${projectPath}/packages`, dave.token, { title: 'Role Gate Two', description: 'member-created', write: ['src/b.txt'], acceptance: [] });
     assert.equal(p2res.status, 200, p2res.text);
     const p2 = p2res.json.project.packages.find((p) => p.title === 'Role Gate Two');
 

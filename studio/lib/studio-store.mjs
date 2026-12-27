@@ -43,14 +43,16 @@ export class StudioStore {
       ? loaded
       : {
           version: 1,
-          profile: { name: defaultName(), hubUrl: defaultHubUrl, harness: defaultHarness, runTimeoutSeconds: defaultTimeoutSeconds, maxConcurrentRuns: defaultMaxConcurrentRuns },
+          profile: { name: defaultName(), hubUrl: defaultHubUrl, harness: defaultHarness, runTimeoutSeconds: defaultTimeoutSeconds, maxConcurrentRuns: defaultMaxConcurrentRuns, workspaceRoot: '', safetyMode: 'turbo' },
           sessions: {},
           projects: {},
         };
     this.state.sessions ||= {};
     this.state.projects ||= {};
-    this.state.profile ||= { name: defaultName(), hubUrl: defaultHubUrl, harness: defaultHarness, runTimeoutSeconds: defaultTimeoutSeconds, maxConcurrentRuns: defaultMaxConcurrentRuns };
+    this.state.profile ||= { name: defaultName(), hubUrl: defaultHubUrl, harness: defaultHarness, runTimeoutSeconds: defaultTimeoutSeconds, maxConcurrentRuns: defaultMaxConcurrentRuns, workspaceRoot: '', safetyMode: 'turbo' };
     if (!this.state.profile.harness) this.state.profile.harness = defaultHarness;
+    if (typeof this.state.profile.workspaceRoot !== 'string') this.state.profile.workspaceRoot = '';
+    if (!['turbo', 'workspace-write'].includes(this.state.profile.safetyMode)) this.state.profile.safetyMode = 'turbo';
     if (!Number.isFinite(Number(this.state.profile.runTimeoutSeconds))) this.state.profile.runTimeoutSeconds = defaultTimeoutSeconds;
     this.state.profile.maxConcurrentRuns = clampConcurrency(this.state.profile.maxConcurrentRuns, defaultMaxConcurrentRuns);
     if (process.env.AGENTLINK_STUDIO_HUB_URL) this.state.profile.hubUrl = normalizeHubUrl(process.env.AGENTLINK_STUDIO_HUB_URL);

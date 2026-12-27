@@ -37,6 +37,7 @@ export function projectRolePermissions(role) {
   const admin = role === 'admin';
   return Object.freeze({
     managePackages: owner || admin,
+    createPackage: owner || admin || role === 'member',
     manageMembers: owner || admin,
     integrate: owner || admin || role === 'reviewer',
     claim: owner || admin || role === 'member',
@@ -1022,7 +1023,7 @@ export class Hub {
 
   createPackage(userId, projectId, input) {
     const project = this.getProjectOrThrow(projectId);
-    this.requirePermission(project, userId, 'managePackages');
+    this.requirePermission(project, userId, 'createPackage');
     this.requireReady(project);
     this.assertExpectedRevision(project, input?.expectedRevision);
     const pkg = this.sanitizeNewPackage(project, input);

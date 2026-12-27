@@ -5,7 +5,7 @@
 
   <p>
 <!-- agentlink:release-badge:start -->
-![Version](https://img.shields.io/badge/version-v0.2.16-141615) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f5c52) ![Node](https://img.shields.io/badge/node-24.x-339933) ![License](https://img.shields.io/badge/license-MIT-f5e600)
+![Version](https://img.shields.io/badge/version-v0.2.17-141615) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f5c52) ![Node](https://img.shields.io/badge/node-24.x-339933) ![License](https://img.shields.io/badge/license-MIT-f5e600)
 <!-- agentlink:release-badge:end -->
   </p>
 
@@ -57,11 +57,11 @@
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| **Windows x64** | `AgentLink-Studio-0.2.16-win-x64-tauri-setup.exe` | NSIS 当前用户安装（无需管理员权限；支持公网 HTTPS 签名自动更新） |
-| **macOS Apple Silicon (M1–M4)** | `AgentLink-Studio-0.2.16-macos-arm64.dmg` | 拖入 `/Applications`；未做 Apple 商业公证，首次若提示无法验证可运行 `xattr -cr "/Applications/AgentLink Studio.app"` |
-| **macOS Intel** | `AgentLink-Studio-0.2.16-macos-x64.dmg` | 适用于 Intel 芯片 Mac，安装方式同上 |
-| **Linux x64 (Ubuntu / Debian)** | `AgentLink-Studio-0.2.16-linux-x64.deb` | `sudo apt install ./AgentLink-Studio-0.2.16-linux-x64.deb` |
-| **Linux x64 (通用)** | `AgentLink-Studio-0.2.16-linux-x64.AppImage` | `chmod +x` 后直接双击或终端运行 |
+| **Windows x64** | `AgentLink-Studio-0.2.17-win-x64-tauri-setup.exe` | NSIS 当前用户安装（无需管理员权限；支持公网 HTTPS 签名自动更新） |
+| **macOS Apple Silicon (M1–M4)** | `AgentLink-Studio-0.2.17-macos-arm64.dmg` | 拖入 `/Applications`；未做 Apple 商业公证，首次若提示无法验证可运行 `xattr -cr "/Applications/AgentLink Studio.app"` |
+| **macOS Intel** | `AgentLink-Studio-0.2.17-macos-x64.dmg` | 适用于 Intel 芯片 Mac，安装方式同上 |
+| **Linux x64 (Ubuntu / Debian)** | `AgentLink-Studio-0.2.17-linux-x64.deb` | `sudo apt install ./AgentLink-Studio-0.2.17-linux-x64.deb` |
+| **Linux x64 (通用)** | `AgentLink-Studio-0.2.17-linux-x64.AppImage` | `chmod +x` 后直接双击或终端运行 |
 
 - 依赖：Git，以及至少一个本机可用 Agent Harness（DSH / Codex / Gemini / Qwen / Kimi）。
 
@@ -131,7 +131,7 @@ node scripts/verify-public-hub.mjs --site https://overlinkstudio.work --hub http
 
 ## 路线图（Roadmap）
 
-1. **阶段 1（进行中）· 熟人/小团队跨地区公网实测**：完成 VPS + Caddy HTTPS 部署、硬件自动配额防刷，并通过 GitHub Releases 分发 `v0.2.16` Windows / macOS / Linux 全平台安装包。
+1. **阶段 1（进行中）· 熟人/小团队跨地区公网实测**：完成 VPS + Caddy HTTPS 部署、硬件自动配额防刷，并通过 GitHub Releases 分发 `v0.2.17` Windows / macOS / Linux 全平台安装包。
 2. **阶段 2（下一步）· 验收沙箱与企业运维加固**：将 Hub 验收命令迁入无网 Docker/OS 容器沙箱（或支持关闭服务端 shell 验收），补齐仓库容量配额与商业代码签名。
 3. **阶段 3（中期愿景）· 公开共创大厅（玩家管理员制）**：面向陌生人开放的公共项目协作大厅——由受信任的玩家担任管理员划定写范围、发布任务并监督审核集成，降低捣乱风险，让一群陌生开发者协同拼完一个完整项目。详细构想已沉淀至 **[docs/roadmap-public-lobby.md](docs/roadmap-public-lobby.md)**。
 

@@ -118,6 +118,11 @@ export function publicRun(run) {
     branch: run.branch,
     baseCommit: run.baseCommit,
     workspace: run.workspace,
+    workspaceRoot: run.workspaceRoot ?? null,
+    title: run.packageDef?.title ?? run.packageId,
+    description: run.packageDef?.description ?? '',
+    guidance: run.packageDef?.guidance ?? '',
+    write: Array.isArray(run.packageDef?.write) ? [...run.packageDef.write] : [],
     sessionId: run.sessionId ?? null,
     model: run.modelRuntime ?? null,
     reasoningEffort: run.reasoningEffort ?? null,
@@ -150,6 +155,7 @@ export class StudioService extends EventEmitter {
     this.runExecutions = new Map();
     this.reservedRunSlots = 0;
     this.sessionRefreshes = new Map();
+    this.verifiedSessions = new Map();
     this.activeClients = new Set();
     this.runsDir = path.join(this.dataDir, 'runs');
     fs.mkdirSync(this.runsDir, { recursive: true });
@@ -169,10 +175,12 @@ export class StudioService extends EventEmitter {
   async _syncActivePresence(projectId, hubUrl) {
     const previous = this.activePresence;
     if (previous && previous.projectId !== projectId && !this._hasActiveLocalRunForProject(previous.projectId)) {
-      try {
-        const oldClient = await this.ensureSession(previous.hubUrl);
-        await oldClient.leavePresence(previous.projectId);
-      } catch { /* best effort */ }
+      void (async () => {
+        try {
+          const oldClient = await this.ensureSession(previous.hubUrl);
+          await oldClient.leavePresence(previous.projectId);
+        } catch { /* best effort */ }
+      })();
     }
     this.activePresence = { projectId, hubUrl };
     if (!this.presenceTimer) {
@@ -186,10 +194,13 @@ export class StudioService extends EventEmitter {
       }, 25_000);
       if (typeof this.presenceTimer.unref === 'function') this.presenceTimer.unref();
     }
-    try {
-      const client = await this.ensureSession(hubUrl);
-      await client.touchPresence(projectId);
-    } catch { /* passive view is never blocked even when 5 worker seats are full */ }
+    // Non-blocking presence touch so opening/switching projects renders immediately.
+    void (async () => {
+      try {
+        const client = await this.ensureSession(hubUrl);
+        await client.touchPresence(projectId);
+      } catch { /* passive view is never blocked even when 5 worker seats are full */ }
+    })();
   }
 
   // -------------------- low-level helpers --------------------
@@ -200,7 +211,7 @@ export class StudioService extends EventEmitter {
   }
 
   _serializeRunForDisk(run) {
-    const { client, ...disk } = run;
+    const { client, workspacePlan, ...disk } = run;
     return { ...disk, savedAt: new Date().toISOString() };
   }
 
@@ -340,6 +351,7 @@ export class StudioService extends EventEmitter {
         refreshToken: refreshed.refreshToken,
         refreshExpiresAt: refreshed.refreshExpiresAt,
       });
+      this.verifiedSessions.set(hubUrl, { token: refreshed.token, verifiedAt: Date.now() });
       return base.withToken(refreshed.token);
     })().finally(() => {
       if (this.sessionRefreshes.get(hubUrl) === refresh) this.sessionRefreshes.delete(hubUrl);
@@ -348,20 +360,40 @@ export class StudioService extends EventEmitter {
     return refresh;
   }
 
-  /** Make sure this profile has a Hub user/token for the selected hub. */
-  async ensureSession(hubUrl = this.store.profile.hubUrl) {
+  /** Make sure this profile has a Hub user/token for the selected hub, caching recent verification to cut latency in half. */
+  async ensureSession(hubUrl = this.store.profile.hubUrl, { forceVerify = false } = {}) {
     const base = new HubClient({ baseUrl: hubUrl });
+    const wrapAutoRefresh = (token) => base.withToken(token, {
+      onUnauthorized: async () => {
+        this.verifiedSessions.delete(hubUrl);
+        const current = this.store.sessionFor(hubUrl);
+        if (current?.refreshToken) {
+          const refreshed = await this._refreshSessionOnce(hubUrl, base, current);
+          if (refreshed?.token) return refreshed.token;
+        }
+        throw Object.assign(new Error('Hub 登录已过期且无法自动刷新。请重新加入项目，或让项目负责人重新邀请这个账号。'), { code: 'SESSION_EXPIRED', status: 401 });
+      },
+    });
     let session = this.store.sessionFor(hubUrl);
     if (session) {
+      const cached = this.verifiedSessions.get(hubUrl);
+      const now = Date.now();
+      const expiresMs = session.expiresAt ? Date.parse(session.expiresAt) : Infinity;
+      const notNearExpiry = !Number.isFinite(expiresMs) || (expiresMs - now > 60_000);
+      if (!forceVerify && cached && cached.token === session.token && (now - cached.verifiedAt < 120_000) && notNearExpiry) {
+        return wrapAutoRefresh(session.token);
+      }
       const client = base.withToken(session.token);
       try {
         await client.me();
-        return client;
+        this.verifiedSessions.set(hubUrl, { token: session.token, verifiedAt: Date.now() });
+        return wrapAutoRefresh(session.token);
       } catch (error) {
+        this.verifiedSessions.delete(hubUrl);
         if (error.status !== 401) throw error;
         if (session.refreshToken) {
           const refreshed = await this._refreshSessionOnce(hubUrl, base, session);
-          if (refreshed) return refreshed;
+          if (refreshed) return wrapAutoRefresh(refreshed.token);
         }
         // Keep the expired session marker. Clearing it here would let the next
         // ensureSession() call silently register a new user and lose identity.
@@ -377,7 +409,8 @@ export class StudioService extends EventEmitter {
       refreshToken: registered.refreshToken,
       refreshExpiresAt: registered.refreshExpiresAt,
     });
-    return base.withToken(registered.token);
+    this.verifiedSessions.set(hubUrl, { token: registered.token, verifiedAt: Date.now() });
+    return wrapAutoRefresh(registered.token);
   }
 
   _record(projectId) {
@@ -416,8 +449,9 @@ export class StudioService extends EventEmitter {
     if (hub.connected) {
       try {
         const client = await this.ensureSession(hubUrl);
-        account = (await client.me()).user;
-        const listed = await client.listProjects();
+        const [meRes, listed] = await Promise.all([client.me(), client.listProjects()]);
+        account = meRes.user;
+        this.verifiedSessions.set(hubUrl, { token: client.token, verifiedAt: Date.now() });
         for (const summary of listed.projects) {
           const old = this.store.record(summary.id);
           if (!old) this.store.upsertRecord(summary.id, { id: summary.id, name: summary.name, hubUrl, origin: null });
@@ -426,19 +460,27 @@ export class StudioService extends EventEmitter {
           projects.push({ ...summary, localOrigin: record.origin ? { ...record.origin } : null });
         }
       } catch (error) {
-        hub = { connected: false, reachable: true, url: hubUrl, error: errorInfo(error) };
+        this.verifiedSessions.delete(hubUrl);
+        const reachable = error?.code !== 'HUB_UNREACHABLE';
+        hub = { connected: false, reachable, url: hubUrl, error: errorInfo(error) };
       }
     }
     const version = (() => {
-      try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version || '0.2.16'; }
-      catch { return '0.2.16'; }
+      try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version || '0.2.17'; }
+      catch { return '0.2.17'; }
     })();
+    const sidebarTasks = [...this.runs.values()]
+      .sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')))
+      .slice(0, 40)
+      .map((r) => publicRun(r));
     return {
       version,
       profile: { ...this.store.profile },
+      defaultWorkspacesDir: this.localGit.workspacesDir,
       hub,
       account,
       projects,
+      sidebarTasks,
       agent: this.agentStatus(),
       harness: this.store.profile.harness || 'dsh',
       harnesses: this.harnessStatuses(),
@@ -484,7 +526,7 @@ export class StudioService extends EventEmitter {
     return { ...boot, recoveryCode: result.recoveryCode };
   }
 
-  async updateProfile({ name, hubUrl, harness, runTimeoutSeconds, maxConcurrentRuns }) {
+  async updateProfile({ name, hubUrl, harness, runTimeoutSeconds, maxConcurrentRuns, workspaceRoot, safetyMode }) {
     if (typeof name === 'string' && name.trim()) {
       const nextName = name.trim();
       if (nextName !== this.store.profile.name) {
@@ -524,6 +566,20 @@ export class StudioService extends EventEmitter {
         throw Object.assign(new Error('本机并发任务上限必须是 1 到 5 的整数（以小型工作室 5 人为基准）。'), { code: 'INVALID_CONCURRENCY' });
       }
       this.store.profile.maxConcurrentRuns = limit;
+      this.store.save();
+    }
+    if (workspaceRoot !== undefined) {
+      const cleanRoot = typeof workspaceRoot === 'string' ? workspaceRoot.trim() : '';
+      if (cleanRoot) this.localGit.resolveWorkspaceRoot(cleanRoot);
+      this.store.profile.workspaceRoot = cleanRoot ? path.resolve(cleanRoot) : '';
+      this.store.save();
+    }
+    if (safetyMode !== undefined) {
+      const mode = String(safetyMode || '').trim();
+      if (!['turbo', 'workspace-write'].includes(mode)) {
+        throw Object.assign(new Error('安全模式必须是 turbo 或 workspace-write。'), { code: 'INVALID_SAFETY_MODE' });
+      }
+      this.store.profile.safetyMode = mode;
       this.store.save();
     }
     return this.bootstrap();
@@ -713,7 +769,7 @@ export class StudioService extends EventEmitter {
     this._flushPersist(run);
   }
 
-  async startTask({ projectId, packageId, harness }) {
+  async startTask({ projectId, packageId, harness, workspaceDir, saveWorkspaceRoot = false }) {
     const key = `${projectId}:${packageId}`;
     const existing = this.runs.get(key);
     if (existing && ACTIVE_RUN_STATUSES.includes(existing.status)) return { run: publicRun(existing) };
@@ -722,40 +778,42 @@ export class StudioService extends EventEmitter {
     if (limit > 0 && this._activeRunCount() + this.reservedRunSlots >= limit) {
       throw Object.assign(new Error(`本机同时最多运行 ${limit} 个 Agent 任务。请等待当前任务结束后再派发，或在设置里调整“本机并发任务上限”。`), { code: 'RUN_CONCURRENCY_LIMIT' });
     }
+    const chosenWorkspaceRoot = typeof workspaceDir === 'string' && workspaceDir.trim()
+      ? this.localGit.resolveWorkspaceRoot(workspaceDir.trim())
+      : (this.store.profile.workspaceRoot ? this.localGit.resolveWorkspaceRoot(this.store.profile.workspaceRoot) : null);
+    if (saveWorkspaceRoot && chosenWorkspaceRoot) {
+      this.store.profile.workspaceRoot = chosenWorkspaceRoot;
+      this.store.save();
+    }
     this.reservedRunSlots += 1;
     try {
       const record = this._record(projectId);
       const client = await this.ensureSession(record.hubUrl);
-      const before = await client.getProject(projectId);
-      const project = before.project;
-      const pkg = project.packages.find((p) => p.id === packageId);
-      if (!pkg) throw new Error(`找不到工作包 ${packageId}。`);
-      if (pkg.state !== 'idle') throw new Error(`工作包当前是 ${pkg.state}，不能再次派发。`);
-      const unmet = pkg.unmetDependencies ?? (pkg.dependsOn ?? []).filter((dep) => project.packages.find((p) => p.id === dep)?.state !== 'integrated');
-      if (unmet.length > 0) {
-        throw Object.assign(new Error(`该工作包还在等待依赖工作包集成：${unmet.join('、')}。请先完成并集成前置工作包。`), { code: 'DEPENDENCIES_NOT_MET', details: { dependencies: unmet } });
-      }
-      if (pkg.owner && pkg.owner !== project.viewerMemberId) {
-        throw new Error(`这个工作包分配给了其他成员，不能由你认领。`);
-      }
-      const harnessId = typeof harness === 'string' && harness ? harness : (pkg.harness || this.store.profile.harness || 'dsh');
-      const harnessDef = harnessDefinition(harnessId);
-      if (!harnessDef) throw Object.assign(new Error(`未知 Harness：${harnessId}`), { code: 'HARNESS_UNKNOWN' });
-      if (!this.agentFactory) {
-        const hs = getHarnessStatus(harnessId, { bridgeHome: this.bridgeHome });
-        if (!hs.available) {
-          throw Object.assign(new Error(`${hs.name} 不可用：${hs.message}${hs.loginHint ? ` ${hs.loginHint}` : ''}`), { code: 'HARNESS_UNAVAILABLE' });
-        }
-      }
+      // Fast path: let Hub's claimPackage validate idle/dependencies/owner/seat in ONE single RTT
+      // instead of doing a redundant GET /projects/:id round-trip before claiming.
       const claimed = await client.claimPackage(projectId, packageId, {});
       const lease = claimed.lease;
       const view = claimed.project;
+      const pkg = view.packages.find((p) => p.id === packageId);
+      const harnessId = typeof harness === 'string' && harness ? harness : (pkg?.harness || this.store.profile.harness || 'dsh');
+      const harnessDef = harnessDefinition(harnessId);
+      if (!harnessDef) {
+        try { await client.releaseLease(projectId, packageId, lease.token); } catch { /* best effort */ }
+        throw Object.assign(new Error(`未知 Harness：${harnessId}`), { code: 'HARNESS_UNKNOWN' });
+      }
+      if (!this.agentFactory) {
+        const hs = getHarnessStatus(harnessId, { bridgeHome: this.bridgeHome });
+        if (!hs.available) {
+          try { await client.releaseLease(projectId, packageId, lease.token); } catch { /* best effort */ }
+          throw Object.assign(new Error(`${hs.name} 不可用：${hs.message}${hs.loginHint ? ` ${hs.loginHint}` : ''}`), { code: 'HARNESS_UNAVAILABLE' });
+        }
+      }
       const member = view.members.find((m) => m.id === view.viewerMemberId);
-      let workspaceInfo;
+      let workspacePlan;
       try {
         const safeGitUrl = resolveSafeHubGitUrl(record.hubUrl, view.gitPath, 'git');
         const safePushUrl = resolveSafeHubGitUrl(record.hubUrl, view.pushPath, 'push');
-        workspaceInfo = await this.localGit.createTaskWorkspace({
+        workspacePlan = this.localGit.planTaskWorkspace({
           projectId, packageId, generation: lease.generation,
           gitUrl: safeGitUrl,
           pushUrl: safePushUrl,
@@ -763,7 +821,7 @@ export class StudioService extends EventEmitter {
           branch: lease.branch,
           memberName: member?.name ?? '成员',
           memberId: view.viewerMemberId,
-          token: client.token,
+          workspaceRoot: chosenWorkspaceRoot,
         });
       } catch (error) {
         try { await client.releaseLease(projectId, packageId, lease.token); } catch { /* best effort */ }
@@ -771,13 +829,17 @@ export class StudioService extends EventEmitter {
       }
 
       const now = Date.now();
+      const safetyMode = this.store.profile.safetyMode || 'turbo';
       const run = {
         key, projectId, packageId, hubUrl: record.hubUrl,
         harnessId, harnessName: harnessDef.name,
+        safetyMode,
         timeoutSeconds: this._runTimeoutSeconds(),
         status: 'starting', startedAt: new Date(now).toISOString(),
         generation: lease.generation, branch: lease.branch, baseCommit: lease.baseCommit,
-        workspace: workspaceInfo.workspace,
+        workspace: workspacePlan.workspace,
+        workspaceRoot: workspacePlan.workspaceRoot,
+        workspacePlan,
         pushPath: view.pushPath,
         projectName: view.name,
         memberName: member?.name ?? '成员',
@@ -790,14 +852,14 @@ export class StudioService extends EventEmitter {
         modelRuntime: null, reasoningEffort: null, permission: null,
       };
       this.runs.set(key, run);
-      this._log(run, 'info', `已认领工作包「${pkg.title}」——第 ${lease.generation} 代租约，独立工作副本已就绪。`);
+      this._log(run, 'info', `已认领工作包「${pkg.title}」（第 ${lease.generation} 代 · ${safetyMode === 'turbo' ? 'Turbo 自动模式' : '标准写权限'}），正在克隆工作副本到 ${workspacePlan.workspace}…`);
       this.emit('event', { type: 'project-updated', projectId });
-      const execution = this._executeRun(run);
+      const execution = this._executeRun(run, client.token);
       this.runExecutions.set(key, execution);
       void execution.finally(() => {
         if (this.runExecutions.get(key) === execution) this.runExecutions.delete(key);
       }).catch(() => { /* _executeRun catches its own errors; this is a last-resort guard */ });
-      return { run: publicRun(run) };
+      return { run: publicRun(run), project: await this._decorateProject(view, record) };
     } finally {
       this.reservedRunSlots -= 1;
     }
@@ -863,11 +925,19 @@ export class StudioService extends EventEmitter {
     }
   }
 
-  async _executeRun(run) {
+  async _executeRun(run, initialToken = null) {
     let client = null;
     let heartbeat = null;
     let timeoutTimer = null;
     try {
+      if (run.workspacePlan) {
+        const plan = run.workspacePlan;
+        run.workspacePlan = null;
+        const cloneToken = initialToken || (await this.ensureSession(run.hubUrl)).token;
+        await this.localGit.cloneTaskWorkspace(plan, cloneToken);
+        this._throwIfAborted(run);
+        this._log(run, 'info', '独立工作副本克隆完成。');
+      }
       this._setRunStatus(run, 'running');
       const harness = harnessDefinition(run.harnessId) || harnessDefinition('dsh');
       this._log(run, 'info', `正在连接本机 ${harness.name}…`);
@@ -903,15 +973,19 @@ export class StudioService extends EventEmitter {
       }
       run.reasoningEffort = currentValueOf(reasoningOption);
       let permissionValue = permissionOption ? String(currentValueOf(permissionOption) ?? '') : null;
-      if (optionHasValue(permissionOption, 'workspace-write')) {
+      const wantedPermissions = (run.safetyMode || this.store.profile.safetyMode || 'turbo') === 'turbo'
+        ? ['turbo', 'danger-full-access', 'auto', 'full-auto', 'workspace-write']
+        : ['workspace-write'];
+      const targetPerm = wantedPermissions.find((val) => optionHasValue(permissionOption, val));
+      if (targetPerm) {
         try {
-          await client.setConfigOption(run.sessionId, 'permission', 'workspace-write');
-          permissionValue = 'workspace-write';
+          await client.setConfigOption(run.sessionId, 'permission', targetPerm);
+          permissionValue = targetPerm;
         } catch (error) {
-          this._log(run, 'info', `无法切换到 workspace-write 权限（继续使用会话默认权限）：${error.message}`);
+          this._log(run, 'info', `无法切换到 ${targetPerm} 权限（继续使用会话默认权限）：${error.message}`);
         }
       }
-      if (run.harnessId === 'codex' && !permissionValue) permissionValue = 'workspace-write';
+      if (run.harnessId === 'codex' && !permissionValue) permissionValue = (run.safetyMode === 'turbo' ? 'turbo' : 'workspace-write');
       run.permission = permissionValue;
       this._log(run, 'info', `已连接 ${harness.name}：${run.modelRuntime?.label || '默认模型'} · 权限 ${permissionValue || '由 harness 默认/ACP 权限响应'}。Agent 开始工作。`);
 
@@ -1099,7 +1173,7 @@ export class StudioService extends EventEmitter {
   async _cleanupWorkspace(run, reason) {
     if (!run || run.workspaceCleaned) return false;
     try {
-      const result = await this.localGit.removeWorkspace(run.workspace);
+      const result = await this.localGit.removeWorkspace(run.workspace, run.workspaceRoot || null);
       run.workspaceCleaned = true;
       run.workspaceCleanedAt = new Date().toISOString();
       this._log(run, 'info', result.removed
@@ -1144,8 +1218,7 @@ export class StudioService extends EventEmitter {
       try { sync = await this._syncOrigin(recordNow, result.project, client.token); }
       catch (error) { sync = { ok: false, code: error.code || 'SYNC_FAILED', message: error.message }; }
     }
-    const view = await client.getProject(projectId);
-    return { project: await this._decorateProject(view.project, this.store.record(projectId)), sync };
+    return { project: await this._decorateProject(result.project, this.store.record(projectId)), sync };
   }
 
   async syncOrigin({ projectId }) {

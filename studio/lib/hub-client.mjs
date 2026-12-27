@@ -12,31 +12,57 @@ export class HubClientError extends Error {
 }
 
 export class HubClient {
-  constructor({ baseUrl, token = null, fetchImpl = fetch }) {
+  constructor({ baseUrl, token = null, fetchImpl = fetch, onUnauthorized = null }) {
     this.baseUrl = String(baseUrl).replace(/\/+$/, '');
     this.token = token;
     this.fetchImpl = fetchImpl;
+    this.onUnauthorized = onUnauthorized;
   }
 
-  withToken(token) {
-    return new HubClient({ baseUrl: this.baseUrl, token, fetchImpl: this.fetchImpl });
+  withToken(token, { onUnauthorized = this.onUnauthorized } = {}) {
+    return new HubClient({ baseUrl: this.baseUrl, token, fetchImpl: this.fetchImpl, onUnauthorized });
   }
 
-  async request(method, route, body, { auth = true, timeoutMs = 120_000 } = {}) {
+  async request(method, route, body, { auth = true, timeoutMs = 120_000, retries = undefined, _retriedAuth = false } = {}) {
     const headers = { [PROTOCOL_HEADER]: String(PROTOCOL_VERSION) };
     if (auth && this.token) headers.authorization = `Bearer ${this.token}`;
     if (body !== undefined) headers['content-type'] = 'application/json';
+    const maxRetries = Number.isInteger(retries) ? Math.max(0, retries) : (method === 'GET' ? 2 : 0);
+    const bodyText = body === undefined ? undefined : JSON.stringify(body);
     let response;
-    const controller = new AbortController();
-    const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
-    try {
-      response = await this.fetchImpl(`${this.baseUrl}${route}`, {
-        method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal,
-      });
-    } catch (error) {
-      throw new HubClientError('HUB_UNREACHABLE', `Cannot reach Hub at ${this.baseUrl}: ${error?.name === 'AbortError' ? 'request timed out' : error.message}`, 0);
-    } finally {
-      if (timer) clearTimeout(timer);
+    let lastError = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      const controller = new AbortController();
+      const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      try {
+        response = await this.fetchImpl(`${this.baseUrl}${route}`, {
+          method, headers, body: bodyText, signal: controller.signal,
+        });
+        if (attempt < maxRetries && [502, 503, 504].includes(response.status)) {
+          await new Promise((r) => setTimeout(r, 250 * (attempt + 1) * (attempt + 1)));
+          continue;
+        }
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+        if (attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, 250 * (attempt + 1) * (attempt + 1)));
+          continue;
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    if (lastError) {
+      throw new HubClientError('HUB_UNREACHABLE', `Cannot reach Hub at ${this.baseUrl}: ${lastError?.name === 'AbortError' ? 'request timed out' : lastError.message}`, 0);
+    }
+    if (response.status === 401 && auth && this.onUnauthorized && !_retriedAuth) {
+      const nextToken = await this.onUnauthorized();
+      if (nextToken) {
+        this.token = nextToken;
+        return this.request(method, route, body, { auth, timeoutMs, retries, _retriedAuth: true });
+      }
     }
     const text = await response.text();
     let json;
@@ -49,7 +75,7 @@ export class HubClient {
   }
 
   health(timeoutMs = 8000) {
-    return this.request('GET', '/api/health', undefined, { auth: false, timeoutMs });
+    return this.request('GET', '/api/health', undefined, { auth: false, timeoutMs, retries: 2 });
   }
 
   register(name, inviteCode) {
@@ -80,8 +106,8 @@ export class HubClient {
   createProject(payload) { return this.request('POST', '/api/projects', payload); }
   deleteUploadingProject(id) { return this.request('DELETE', `/api/projects/${encodeURIComponent(id)}`); }
   getProject(id) { return this.request('GET', `/api/projects/${encodeURIComponent(id)}`, undefined, { timeoutMs: 30_000 }); }
-  touchPresence(id) { return this.request('POST', `/api/projects/${encodeURIComponent(id)}/presence`, {}, { timeoutMs: 10_000 }); }
-  leavePresence(id) { return this.request('DELETE', `/api/projects/${encodeURIComponent(id)}/presence`, undefined, { timeoutMs: 10_000 }); }
+  touchPresence(id) { return this.request('POST', `/api/projects/${encodeURIComponent(id)}/presence`, {}, { timeoutMs: 10_000, retries: 1 }); }
+  leavePresence(id) { return this.request('DELETE', `/api/projects/${encodeURIComponent(id)}/presence`, undefined, { timeoutMs: 10_000, retries: 1 }); }
   getTree(id) { return this.request('GET', `/api/projects/${encodeURIComponent(id)}/tree`); }
   activateProject(id) { return this.request('POST', `/api/projects/${encodeURIComponent(id)}/activate`, {}); }
   inviteMember(id, name, role) { return this.request('POST', `/api/projects/${encodeURIComponent(id)}/members`, { name, ...(role ? { role } : {}) }); }
