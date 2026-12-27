@@ -1,6 +1,6 @@
 [package]
 name = "agentlink-studio"
-version = "0.2.17"
+version = "0.2.18"
 description = "AgentLink Studio - local multi-agent collaborative workbench"
 authors = ["AgentLink contributors"]
 license = "MIT"

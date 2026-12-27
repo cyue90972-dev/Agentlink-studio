@@ -48,7 +48,7 @@ class FakeDshClient extends EventEmitter {
 }
 
 test('StudioService: upload -> scope -> local DSH agent dispatch -> submit -> integrate -> origin sync', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentlink-studio-test-'));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agentlink-studio-test-')));
   const repo = path.join(root, 'local-repo');
   const studioData = path.join(root, 'studio-data');
   const hubData = path.join(root, 'hub-data');

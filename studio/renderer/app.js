@@ -410,7 +410,7 @@ const ROLE_HELP = {
   owner: '项目负责人：全部权限，可转让负责人',
   admin: '管理员：可管理工作包、成员与邀请，并集成提交',
   reviewer: '审阅者：只读，可集成已提交的工作包',
-  member: '成员：可认领并提交工作包',
+  member: '成员：可新建/申请、认领并提交工作包',
   viewer: '只读：只能查看项目',
 };
 function roleLabel(role) { return ROLE_LABELS[role] || '成员'; }
@@ -2349,7 +2349,7 @@ document.addEventListener('click', (event) => {
     if (pid && pkgId) {
       void (async () => {
         if (state.view !== 'project' || state.project?.id !== pid) await openProject(pid);
-        openRunDrawer(pkgId);
+        if (state.project?.id === pid) openRunDrawer(pkgId);
         renderSidebar();
       })();
     }

@@ -33,6 +33,7 @@ export class CodexExecAgent extends EventEmitter {
     this.env = { ...process.env, ...env };
     this.cwd = null;
     this.sessionId = null;
+    this.permission = 'workspace-write';
     this.child = null;
     this.closed = false;
     this._stderrTail = '';
@@ -47,10 +48,22 @@ export class CodexExecAgent extends EventEmitter {
     this.cwd = cwd;
     await this._checkLogin();
     this.sessionId = `codex-${randomUUID()}`;
-    return { sessionId: this.sessionId, configOptions: [] };
+    return {
+      sessionId: this.sessionId,
+      configOptions: [{
+        id: 'permission',
+        currentValue: this.permission,
+        options: [{ value: 'workspace-write' }, { value: 'turbo' }, { value: 'danger-full-access' }],
+      }],
+    };
   }
 
-  async setConfigOption() { return { configOptions: [] }; }
+  async setConfigOption(_sessionId, optionId, value) {
+    if (optionId === 'permission' && ['workspace-write', 'turbo', 'danger-full-access'].includes(String(value))) {
+      this.permission = String(value);
+    }
+    return { configOptions: [{ id: 'permission', currentValue: this.permission }] };
+  }
 
   async _checkLogin() {
     const result = await spawnCaptureAsync(this.executable, [...this.baseArgs, 'login', 'status'], {
@@ -69,7 +82,10 @@ export class CodexExecAgent extends EventEmitter {
   }
 
   _args() {
-    return ['-a', 'never', 'exec', '--json', '--sandbox', 'workspace-write', '--cd', this.cwd, '--skip-git-repo-check', '--color', 'never'];
+    const sandbox = (this.permission === 'turbo' || this.permission === 'danger-full-access')
+      ? 'danger-full-access'
+      : 'workspace-write';
+    return ['-a', 'never', 'exec', '--json', '--sandbox', sandbox, '--cd', this.cwd, '--skip-git-repo-check', '--color', 'never'];
   }
 
   _emit(update) { this.emit('update', update); }

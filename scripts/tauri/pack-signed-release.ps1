@@ -2,15 +2,20 @@
 # and generate dist/updates/latest.json for GitHub Releases + VPS /updates/.
 # Never stores or echoes your Minisign private key password.
 param(
-  [string]$Version = '0.2.17',
+  [string]$Version = '',
   [string]$GithubRepo = 'cyue90972-dev/Agentlink-studio',
   [string]$KeyPath = (Join-Path $env:USERPROFILE '.tauri\agentlink-prod-updater.key'),
-  [string]$TargetDir = (Join-Path $env:TEMP 'agentlink-tauri-build-0217')
+  [string]$TargetDir = (Join-Path $env:TEMP 'agentlink-tauri-build')
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location $root
+
+if (-not $Version) {
+  $pkgJson = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
+  $Version = [string]$pkgJson.version
+}
 
 if (-not (Test-Path $KeyPath)) {
   throw "Minisign private key not found at: $KeyPath"
@@ -41,16 +46,12 @@ try {
 }
 
 try {
-  $exePath = Join-Path $TargetDir 'release\agentlink-studio.exe'
-  if (-not (Test-Path $exePath)) {
-    Write-Host '[1/3] Compiling release binary (first run in target dir)...' -ForegroundColor Cyan
-    & node scripts/tauri/prepare.mjs
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    & .\node_modules\.bin\tauri.cmd build --bundles nsis
-  } else {
-    Write-Host '[1/3] Bundling & signing cached release binary with NSIS...' -ForegroundColor Cyan
-    & .\node_modules\.bin\tauri.cmd bundle --bundles nsis
-  }
+  Write-Host "[1/3] Staging runtime & building signed NSIS installer (incremental cache: $TargetDir)..." -ForegroundColor Cyan
+  $staleRuntime = Join-Path $TargetDir 'release\runtime'
+  if (Test-Path $staleRuntime) { Remove-Item -Recurse -Force $staleRuntime }
+  & node scripts/tauri/prepare.mjs
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  & .\node_modules\.bin\tauri.cmd build --bundles nsis
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   $bundleDir = Join-Path $TargetDir 'release\bundle\nsis'

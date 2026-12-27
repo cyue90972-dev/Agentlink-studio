@@ -361,7 +361,7 @@ export class StudioService extends EventEmitter {
   }
 
   /** Make sure this profile has a Hub user/token for the selected hub, caching recent verification to cut latency in half. */
-  async ensureSession(hubUrl = this.store.profile.hubUrl, { forceVerify = false } = {}) {
+  async ensureSession(hubUrl = this.store.profile.hubUrl, { forceVerify = false, skipVerify = false } = {}) {
     const base = new HubClient({ baseUrl: hubUrl });
     const wrapAutoRefresh = (token) => base.withToken(token, {
       onUnauthorized: async () => {
@@ -376,6 +376,7 @@ export class StudioService extends EventEmitter {
     });
     let session = this.store.sessionFor(hubUrl);
     if (session) {
+      if (skipVerify) return wrapAutoRefresh(session.token);
       const cached = this.verifiedSessions.get(hubUrl);
       const now = Date.now();
       const expiresMs = session.expiresAt ? Date.parse(session.expiresAt) : Infinity;
@@ -448,7 +449,7 @@ export class StudioService extends EventEmitter {
     let account = null;
     if (hub.connected) {
       try {
-        const client = await this.ensureSession(hubUrl);
+        const client = await this.ensureSession(hubUrl, { skipVerify: true });
         const [meRes, listed] = await Promise.all([client.me(), client.listProjects()]);
         account = meRes.user;
         this.verifiedSessions.set(hubUrl, { token: client.token, verifiedAt: Date.now() });
@@ -466,8 +467,8 @@ export class StudioService extends EventEmitter {
       }
     }
     const version = (() => {
-      try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version || '0.2.17'; }
-      catch { return '0.2.17'; }
+      try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version || '0.2.18'; }
+      catch { return '0.2.18'; }
     })();
     const sidebarTasks = [...this.runs.values()]
       .sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')))
@@ -1095,6 +1096,9 @@ export class StudioService extends EventEmitter {
         run.finishedAt = new Date().toISOString();
         run.error = errorInfo(friendly);
         this._log(run, 'error', `执行失败：${friendly.message}`);
+        if (phaseWhenFailed === 'starting') {
+          await this._releaseAfterAbort(run, '工作副本准备失败');
+        }
         this.emit('event', { type: 'project-updated', projectId: run.projectId });
       }
     } finally {

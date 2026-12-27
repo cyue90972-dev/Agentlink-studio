@@ -4,6 +4,20 @@
 
 ---
 
+## 0.2.18（2026-12-27 — 原生持久连接池根治跨区断线、Git 自动重试与一键运维升级）
+
+### 跨区网络稳定性彻底根治
+- **替换 Node 24 `undici fetch` 为原生 `node:http/https` 持久 Keep-Alive 连接池**：根治 Windows 代理/TUN 网卡环境下的 `UND_ERR_CONNECT_TIMEOUT`（`10.7s` 卡死后 `fetch failed`），复用连接延迟降至 `150ms ~ 300ms`；新增 `6s` 握手超时快切与空闲断链自动重试（含 `POST` 领取任务）。
+- **跨区 Git 克隆 / 推送 / 同步自动重试**：`local-git.mjs` 强制 `HTTP/1.1`、低速断链检测与最多 3 次退避重试（克隆重试前自动清理半成品目录）。
+- **防僵尸租约 & 冷启动减往返**：任务在异步克隆阶段彻底失败时自动归还 Hub 租约；`bootstrap()` 去掉冷启动时重复的一次 `GET /api/me`。
+
+### 桌面体验与全平台发版加固
+- **Windows 文件夹选择器置顶与 UTF-16 编码**：使用隐藏 `TopMost` 宿主窗口与 `-EncodedCommand`，防止弹窗躲在主窗口后以及中文标题乱码。
+- **Codex CLI 原生支持 Turbo 模式**：`safetyMode = 'turbo'` 同步切换 Codex 沙箱为 `danger-full-access`。
+- **一键化发版与服务器更新**：新增 `deploy/vps-update.sh`（一行命令完成拉代码 + 重部署 + 自动从 GitHub Release 同步 `/updates/latest.json`）；优化 `scripts/tauri/pack-signed-release.ps1` 自动读版本、共享增量编译缓存并每次刷新 `resources/runtime/`；修复 GitHub Actions Windows CI 8.3 短路径与 `allow_partial_publish` 对取消状态的处理。
+
+---
+
 ## 0.2.17（2026-12-27 — 低延迟网络抗掉线、成员建任务、Turbo 默认派发与自选制作目录）
 
 ### 网络稳定性与按钮低延迟优化

@@ -48,7 +48,7 @@ export class LocalGit {
     fs.mkdirSync(this.workspacesDir, { recursive: true });
   }
 
-  async run(cwd, args, { token = null, allowFailure = false, timeoutMs = 120_000 } = {}) {
+  async run(cwd, args, { token = null, allowFailure = false, timeoutMs = 120_000, extraConfig = [] } = {}) {
     const env = {
       ...process.env,
       GIT_TERMINAL_PROMPT: '0',
@@ -65,6 +65,7 @@ export class LocalGit {
       ['core.symlinks', 'false'],
       ['protocol.file.allow', 'never'],
       ['submodule.recurse', 'false'],
+      ...extraConfig,
     ];
     if (token) gitConfig.unshift(['http.extraHeader', `Authorization: Bearer ${token}`]);
     env.GIT_CONFIG_COUNT = String(gitConfig.length);
@@ -154,8 +155,35 @@ export class LocalGit {
     return this.previewFolder(preview.root);
   }
 
+  async runNetworkGit(cwd, args, { token = null, allowFailure = false, timeoutMs = 300_000, retries = 2, beforeRetry = null } = {}) {
+    const netConfig = [
+      ['http.version', 'HTTP/1.1'],
+      ['http.lowSpeedLimit', '1000'],
+      ['http.lowSpeedTime', '25'],
+    ];
+    const transientRe = /RPC failed|curl \d+|Failed to connect|timed out|Connection reset|Recv failure|OpenSSL|schannel|gnutls|SSL|TLS|HTTP\/2|Couldn't connect|Could not resolve|unexpected disconnect|early EOF/i;
+    let lastError = null;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      if (attempt > 0) {
+        if (typeof beforeRetry === 'function') await beforeRetry();
+        await new Promise((r) => setTimeout(r, 400 * attempt * attempt));
+      }
+      const res = await this.run(cwd, args, { token, allowFailure: true, timeoutMs, extraConfig: netConfig });
+      if (!res.error && res.status === 0) return res;
+      const detail = String(res.stderr || res.stdout || res.error?.message || '').trim();
+      const isAuthOrHttpClientErr = /\b(401|403|404|409|413|422)\b|Authentication failed|Repository not found/i.test(detail);
+      if (attempt < retries && !isAuthOrHttpClientErr && (transientRe.test(detail) || res.status === null)) {
+        lastError = res;
+        continue;
+      }
+      if (allowFailure) return res;
+      throw new LocalGitError('GIT_ERROR', `git ${args.join(' ')} failed${res.status === null ? '' : ` (${res.status})`}:\n${detail.slice(-1500)}`, { args, status: res.status });
+    }
+    return lastError;
+  }
+
   async pushInitial(localRoot, branch, gitUrl, token) {
-    await this.run(localRoot, [
+    await this.runNetworkGit(localRoot, [
       'push', '--porcelain', gitUrl,
       `HEAD:refs/heads/${branch}`,
       'HEAD:refs/heads/agentlink/integration',
@@ -204,9 +232,17 @@ export class LocalGit {
 
   async cloneTaskWorkspace(plan, token) {
     fs.mkdirSync(plan.parent, { recursive: true });
-    await this.run(plan.parent, [
+    await this.runNetworkGit(plan.parent, [
       'clone', '--no-checkout', '--single-branch', '--branch', 'agentlink/integration', '--no-tags', plan.gitUrl, plan.workspace,
-    ], { token, timeoutMs: 300_000 });
+    ], {
+      token,
+      timeoutMs: 300_000,
+      beforeRetry: async () => {
+        if (fs.existsSync(plan.workspace)) {
+          fs.rmSync(plan.workspace, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });
+        }
+      },
+    });
     await this.run(plan.workspace, ['switch', '-c', plan.branch, plan.baseCommit]);
     const email = `${String(plan.memberId).replace(/[^a-z0-9_-]/g, '') || 'member'}@agentlink.local`;
     await this.run(plan.workspace, ['config', 'user.name', plan.memberName]);
@@ -310,7 +346,7 @@ export class LocalGit {
   }
 
   async pushWorkBranch(workspace, pushUrl, branch, token) {
-    await this.run(workspace, ['push', '--porcelain', pushUrl, `HEAD:refs/heads/${branch}`], { token, timeoutMs: 300_000 });
+    await this.runNetworkGit(workspace, ['push', '--porcelain', pushUrl, `HEAD:refs/heads/${branch}`], { token, timeoutMs: 300_000 });
   }
 
   /**
@@ -327,7 +363,7 @@ export class LocalGit {
       return { ok: false, code: 'WRONG_BRANCH', message: `上传时的分支是 ${origin.branch}，当前本地在 ${branch}；请切回后再同步。` };
     }
     const trackingRef = `refs/agentlink-hub/${projectId}/${integrationBranch}`;
-    const fetched = await this.run(preview.root, ['fetch', '--no-tags', '--force', gitUrl, `refs/heads/${integrationBranch}:${trackingRef}`], { token, allowFailure: true, timeoutMs: 300_000 });
+    const fetched = await this.runNetworkGit(preview.root, ['fetch', '--no-tags', '--force', gitUrl, `refs/heads/${integrationBranch}:${trackingRef}`], { token, allowFailure: true, timeoutMs: 300_000 });
     if (fetched.status !== 0) {
       return { ok: false, code: 'FETCH_FAILED', message: `拉取 Hub 集成分支失败：${String(fetched.stderr || fetched.stdout || '').trim().slice(-500)}` };
     }

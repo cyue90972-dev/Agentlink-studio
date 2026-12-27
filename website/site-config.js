@@ -5,8 +5,8 @@
 export const SITE_CONFIG = Object.freeze({
   productName: 'AgentLink Studio',
   designLabel: 'Architectural Optical Stage',
-  version: '0.2.17',
-  nextPublicReleaseVersion: '0.2.17',
+  version: '0.2.18',
+  nextPublicReleaseVersion: '0.2.18',
   stageBadge: 'Windows · macOS · Linux · 跨地区多 Agent 协同',
   siteUrl: 'https://overlinkstudio.work',
   hubUrl: 'https://hub.overlinkstudio.work',

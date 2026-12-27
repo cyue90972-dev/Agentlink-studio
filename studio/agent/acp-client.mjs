@@ -55,7 +55,7 @@ export class AcpError extends Error {
  * dispatched task and closes it after the turn/submit finishes.
  */
 export class AcpAgentClient extends EventEmitter {
-  constructor({ bridgeHome = defaultBridgeHome(), clientInfo = { name: 'agentlink-studio', version: '0.2.17' }, launcher = null, label = 'DSH Agent Bridge' } = {}) {
+  constructor({ bridgeHome = defaultBridgeHome(), clientInfo = { name: 'agentlink-studio', version: '0.2.18' }, launcher = null, label = 'DSH Agent Bridge' } = {}) {
     super();
     this.bridgeHome = bridgeHome;
     this.launcher = launcher;

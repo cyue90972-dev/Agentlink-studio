@@ -92,7 +92,7 @@ process.stdin.on('end', () => {
     agent.on('update', (update) => updates.push(update));
     const session = await agent.newSession(workspace);
     assert.match(session.sessionId, /^codex-/);
-    assert.deepEqual(session.configOptions, []);
+    assert.ok(Array.isArray(session.configOptions) && session.configOptions.some((o) => o.id === 'permission'));
     const result = await agent.prompt('请修改 work.txt');
     assert.equal(result.stopReason, 'end_turn');
     assert.equal(agent.sessionId, 'fake-thread-1', 'thread.started should update the session id when Codex reports it');

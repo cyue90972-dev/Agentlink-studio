@@ -71,8 +71,8 @@ function isFile(file) {
 }
 
 const STUDIO_VERSION = (() => {
-  try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version || '0.2.17'; }
-  catch { return '0.2.17'; }
+  try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version || '0.2.18'; }
+  catch { return '0.2.18'; }
 })();
 
 function npmGlobalRoots() {

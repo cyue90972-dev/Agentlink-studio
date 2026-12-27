@@ -15,8 +15,8 @@ import { probeServerHardware, resolveAutoQuotas, checkFreeDiskSpace } from './qu
 const MAX_JSON_BODY = 2 * 1024 * 1024;
 const DEFAULT_MAX_GIT_BODY = 200 * 1024 * 1024;
 const APP_VERSION = (() => {
-  try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.17'; }
-  catch { return '0.2.17'; }
+  try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.18'; }
+  catch { return '0.2.18'; }
 })();
 
 function securityHeaders() {

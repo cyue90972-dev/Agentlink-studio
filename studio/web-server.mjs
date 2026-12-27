@@ -13,8 +13,8 @@ import { acquireDataDirLock } from '../src/data-dir-lock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_VERSION = (() => {
-  try { return JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version || '0.2.17'; }
-  catch { return '0.2.17'; }
+  try { return JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version || '0.2.18'; }
+  catch { return '0.2.18'; }
 })();
 const STATIC = new Map([
   ['/', ['renderer/index.html', 'text/html; charset=utf-8']],
@@ -135,13 +135,18 @@ async function pickFolderNative({ title = '选择文件夹（支持在弹窗内�
     const script = [
       "$ErrorActionPreference='Stop'",
       'Add-Type -AssemblyName System.Windows.Forms',
+      '$f=New-Object System.Windows.Forms.Form',
+      '$f.TopMost=$true',
+      '$f.StartPosition=[System.Windows.Forms.FormStartPosition]::CenterScreen',
+      '$f.Width=1; $f.Height=1; $f.ShowInTaskbar=$false; $f.Opacity=0',
       "$d=New-Object System.Windows.Forms.FolderBrowserDialog",
       `$d.Description='${safeTitle}'`,
       '$d.ShowNewFolderButton=$true',
-      '$r=$d.ShowDialog()',
+      'try { $f.Show(); $f.Activate(); $r=$d.ShowDialog($f) } finally { $f.Dispose() }',
       "if($r -eq [System.Windows.Forms.DialogResult]::OK){[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($d.SelectedPath))}",
     ].join('; ');
-    const result = await spawnCaptureAsync('powershell.exe', ['-NoProfile', '-STA', '-Command', script], { timeoutMs: 600_000, windowsHide: true });
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    const result = await spawnCaptureAsync('powershell.exe', ['-NoProfile', '-STA', '-EncodedCommand', encoded], { timeoutMs: 600_000, windowsHide: true });
     if (result.error || result.status !== 0) throw Object.assign(new Error(`无法打开文件夹选择器：${String(result.stderr || result.error?.message || '').slice(-400)}`), { code: 'PICKER_FAILED' });
     const b64 = String(result.stdout || '').trim();
     if (!b64) return { canceled: true };

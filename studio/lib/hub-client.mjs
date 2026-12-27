@@ -1,5 +1,133 @@
 /** Small typed-ish HTTP client for the AgentLink Hub API. */
+import http from 'node:http';
+import https from 'node:https';
 import { PROTOCOL_VERSION, PROTOCOL_HEADER } from '../../src/protocol.mjs';
+
+const sharedHttpAgent = new http.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 30_000,
+  maxSockets: 12,
+  maxFreeSockets: 4,
+});
+
+const sharedHttpsAgent = new https.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 30_000,
+  maxSockets: 12,
+  maxFreeSockets: 4,
+});
+
+function createAbortError() {
+  const err = new Error('This operation was aborted');
+  err.name = 'AbortError';
+  return err;
+}
+
+/**
+ * Native node:http / node:https fetch-compatible transport with persistent keep-alive.
+ * Avoids Node 24 undici's 4s keepAliveTimeout and Windows TUN/proxy UND_ERR_CONNECT_TIMEOUT stalls.
+ */
+export function nodeHttpFetch(urlString, { method = 'GET', headers = {}, body = undefined, signal = null, connectTimeoutMs = 6000 } = {}) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(createAbortError());
+      return;
+    }
+    let parsed;
+    try {
+      parsed = new URL(urlString);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    const isHttps = parsed.protocol === 'https:';
+    const transport = isHttps ? https : http;
+    const agent = isHttps ? sharedHttpsAgent : sharedHttpAgent;
+    const payload = body === undefined || body === null ? null : Buffer.from(String(body), 'utf8');
+    const reqHeaders = { connection: 'keep-alive', ...headers };
+    if (payload !== null && reqHeaders['content-length'] === undefined && reqHeaders['Content-Length'] === undefined) {
+      reqHeaders['content-length'] = String(payload.length);
+    }
+
+    let settled = false;
+    let responseStarted = false;
+    let connectTimer = null;
+    let req = null;
+
+    const clearConnectTimer = () => {
+      if (connectTimer) {
+        clearTimeout(connectTimer);
+        connectTimer = null;
+      }
+    };
+    const cleanup = () => {
+      clearConnectTimer();
+      if (signal) signal.removeEventListener('abort', onAbort);
+    };
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+    const onAbort = () => {
+      try { req?.destroy(); } catch { /* ignore */ }
+      fail(createAbortError());
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+
+    req = transport.request(parsed, { method, headers: reqHeaders, agent }, (res) => {
+      clearConnectTimer();
+      responseStarted = true;
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const status = res.statusCode ?? 0;
+        const textBody = Buffer.concat(chunks).toString('utf8');
+        resolve({
+          ok: status >= 200 && status < 300,
+          status,
+          headers: res.headers,
+          async text() { return textBody; },
+        });
+      });
+      res.on('error', (err) => {
+        if (signal?.aborted) { fail(createAbortError()); return; }
+        fail(err);
+      });
+    });
+
+    if (connectTimeoutMs > 0) {
+      req.on('socket', (socket) => {
+        if (req.reusedSocket || !socket.connecting) return;
+        clearConnectTimer();
+        connectTimer = setTimeout(() => {
+          const err = new Error(`connect timed out after ${connectTimeoutMs}ms`);
+          err.code = 'ETIMEDOUT';
+          err.beforeResponse = true;
+          try { req.destroy(err); } catch { /* ignore */ }
+          fail(err);
+        }, connectTimeoutMs);
+        if (typeof connectTimer.unref === 'function') connectTimer.unref();
+        socket.once(isHttps ? 'secureConnect' : 'connect', clearConnectTimer);
+        socket.once('close', clearConnectTimer);
+      });
+    }
+
+    req.on('error', (err) => {
+      if (signal?.aborted) { fail(createAbortError()); return; }
+      err.reusedSocket = Boolean(req.reusedSocket);
+      err.beforeResponse = !responseStarted;
+      fail(err);
+    });
+
+    if (payload !== null) req.write(payload);
+    req.end();
+  });
+}
 
 export class HubClientError extends Error {
   constructor(code, message, status = 0, details = undefined) {
@@ -12,10 +140,10 @@ export class HubClientError extends Error {
 }
 
 export class HubClient {
-  constructor({ baseUrl, token = null, fetchImpl = fetch, onUnauthorized = null }) {
+  constructor({ baseUrl, token = null, fetchImpl = nodeHttpFetch, onUnauthorized = null }) {
     this.baseUrl = String(baseUrl).replace(/\/+$/, '');
     this.token = token;
-    this.fetchImpl = fetchImpl;
+    this.fetchImpl = fetchImpl || nodeHttpFetch;
     this.onUnauthorized = onUnauthorized;
   }
 
@@ -31,6 +159,7 @@ export class HubClient {
     const bodyText = body === undefined ? undefined : JSON.stringify(body);
     let response;
     let lastError = null;
+    let staleSocketRetried = false;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       const controller = new AbortController();
       const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -50,12 +179,25 @@ export class HubClient {
           await new Promise((r) => setTimeout(r, 250 * (attempt + 1) * (attempt + 1)));
           continue;
         }
+        const canRetryFreshSocket = !staleSocketRetried && (
+          Boolean(error?.reusedSocket)
+          || (error?.beforeResponse !== false && ['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'ECONNABORTED', 'EAI_AGAIN'].includes(error?.code))
+        );
+        if (canRetryFreshSocket) {
+          staleSocketRetried = true;
+          attempt -= 1;
+          await new Promise((r) => setTimeout(r, 150));
+          continue;
+        }
       } finally {
         if (timer) clearTimeout(timer);
       }
     }
     if (lastError) {
-      throw new HubClientError('HUB_UNREACHABLE', `Cannot reach Hub at ${this.baseUrl}: ${lastError?.name === 'AbortError' ? 'request timed out' : lastError.message}`, 0);
+      const reason = lastError?.name === 'AbortError'
+        ? 'request timed out'
+        : `${lastError.message}${lastError.code ? ` (${lastError.code})` : ''}`;
+      throw new HubClientError('HUB_UNREACHABLE', `Cannot reach Hub at ${this.baseUrl}: ${reason}`, 0);
     }
     if (response.status === 401 && auth && this.onUnauthorized && !_retriedAuth) {
       const nextToken = await this.onUnauthorized();

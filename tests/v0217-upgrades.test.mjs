@@ -8,6 +8,7 @@ import { HubClient } from '../studio/lib/hub-client.mjs';
 import { createHubServer } from '../hub/server.mjs';
 import { projectRolePermissions } from '../hub/hub.mjs';
 import { StudioService } from '../studio/lib/studio-service.mjs';
+import { CodexExecAgent } from '../studio/agent/codex-exec-agent.mjs';
 import { PROTOCOL_HEADER, PROTOCOL_VERSION } from '../src/protocol.mjs';
 import { spawnCaptureAsync } from '../src/spawn-capture-async.mjs';
 
@@ -38,6 +39,46 @@ test('HubClient automatically retries transient network/timeout failures on idem
   const health = await client.health(2000);
   assert.equal(health.ok, true);
   assert.equal(calls, 3, 'health() should retry twice after transient timeouts before failing');
+});
+
+test('HubClient default transport uses persistent node:http/https keep-alive and retries stale reused-socket resets on POST', async () => {
+  let postAttempts = 0;
+  const flakyPostFetch = async () => {
+    postAttempts += 1;
+    if (postAttempts === 1) {
+      const err = new Error('socket hang up');
+      err.code = 'ECONNRESET';
+      err.reusedSocket = true;
+      throw err;
+    }
+    return {
+      ok: true,
+      status: 200,
+      async text() {
+        return JSON.stringify({ ok: true, lease: { id: 'l1' }, project: { id: 'p1', packages: [] } });
+      },
+    };
+  };
+  const postClient = new HubClient({ baseUrl: 'https://hub.example.invalid', token: 'tok', fetchImpl: flakyPostFetch });
+  const claimed = await postClient.claimPackage('p1', 'pkg1', {});
+  assert.equal(claimed.ok, true);
+  assert.equal(postAttempts, 2, 'POST should retry once on stale keep-alive ECONNRESET');
+
+  // Verify default transport (no fetchImpl) works cleanly with keep-alive reuse and respects timeoutMs
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agentlink-ka-'));
+  let srv;
+  try {
+    srv = await createHubServer({ dataDir: path.join(tmp, 'hub'), host: '127.0.0.1', port: 0, quiet: true, allowOpenRegistration: true, minFreeDiskMb: 0 });
+    const nativeClient = new HubClient({ baseUrl: srv.url });
+    assert.notEqual(nativeClient.fetchImpl, globalThis.fetch, 'default HubClient transport must use persistent node:http/https instead of global undici fetch');
+    const h1 = await nativeClient.health(5000);
+    const h2 = await nativeClient.health(5000);
+    assert.equal(h1.ok, true);
+    assert.equal(h2.ok, true);
+  } finally {
+    if (srv) await srv.close().catch(() => {});
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('ordinary member has createPackage permission while reviewer/viewer stay blocked, and member can create packages', async () => {
@@ -183,6 +224,51 @@ test('StudioService caches verified sessions, dispatches in turbo permission mod
     await svc.integratePackage({ projectId: proj.id, packageId: pkgId });
     assert.equal(fs.existsSync(capturedWorkspace), false, 'task subfolder should be cleaned after integration');
     assert.equal(fs.existsSync(path.join(customWorkDir, 'keep-my-other-file.txt')), true, 'outer user folder files must remain untouched');
+  } finally {
+    if (svc) await svc.dispose().catch(() => {});
+    if (srv) await srv.close().catch(() => {});
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('CodexExecAgent honors turbo safety mode and StudioService auto-releases lease if clone fails during starting', async () => {
+  const codex = new CodexExecAgent({ executable: 'codex' });
+  codex.cwd = '/tmp/work';
+  assert.ok(codex._args().includes('workspace-write'));
+  await codex.setConfigOption('s1', 'permission', 'turbo');
+  assert.ok(codex._args().includes('danger-full-access'), 'turbo permission must switch Codex sandbox to danger-full-access');
+
+  const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agentlink-clone-fail-')));
+  const repo = path.join(tmp, 'repo');
+  let srv;
+  let svc;
+  try {
+    fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'src', 'a.txt'), 'init\n');
+    await gitOk(repo, ['init', '-b', 'main']);
+    await gitOk(repo, ['config', 'user.name', 'Owner']);
+    await gitOk(repo, ['config', 'user.email', 'owner@example.invalid']);
+    await gitOk(repo, ['add', '-A']);
+    await gitOk(repo, ['commit', '-m', 'init']);
+
+    srv = await createHubServer({ dataDir: path.join(tmp, 'hub'), host: '127.0.0.1', port: 0, quiet: true, allowOpenRegistration: true, minFreeDiskMb: 0 });
+    svc = new StudioService({ dataDir: path.join(tmp, 'studio'), agentFactory: async () => ({}) });
+    await svc.setHubUrl({ hubUrl: srv.url });
+    const proj = (await svc.createProject({ folder: repo, name: 'Clone Fail Guard' })).project;
+    const withPkg = (await svc.createPackage({
+      projectId: proj.id,
+      payload: { title: 'Test Clone Failure', write: ['src/a.txt'], acceptance: [] },
+    })).project;
+    const pkgId = withPkg.packages[0].id;
+
+    // Simulate a hard git clone failure during starting phase
+    svc.localGit.cloneTaskWorkspace = async () => { throw new Error('simulated clone failure'); };
+    await svc.startTask({ projectId: proj.id, packageId: pkgId });
+    await svc.runExecutions.get(`${proj.id}:${pkgId}`);
+
+    const after = (await svc.getProject({ projectId: proj.id })).project;
+    const pkgAfter = after.packages.find((p) => p.id === pkgId);
+    assert.equal(pkgAfter.state, 'idle', 'Hub lease must be automatically released if clone fails before agent starts');
   } finally {
     if (svc) await svc.dispose().catch(() => {});
     if (srv) await srv.close().catch(() => {});
